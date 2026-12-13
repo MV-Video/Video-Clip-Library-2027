@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Demo Video Library</title>
+<title>Capabilities</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Demo Videos">
+<meta name="apple-mobile-web-app-title" content="Capabilities">
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -62,16 +62,21 @@
   .row .ph { width: 128px; height: 72px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; flex: none; font-size: 28px; }
   .empty { color: var(--muted); font-size: 20px; padding: 30px 4px; line-height: 1.5; }
 
-  /* Bottom bar: breadcrumb on the left, the current payload's categories as quick-jump chips on the right. */
-  nav#crumbs { display: flex; align-items: center; gap: 6px; padding: 10px 24px; background: var(--panel);
-    border-top: 1px solid var(--panel-2); font-size: 20px; min-height: 64px; flex: none; }
-  nav#crumbs .trail { display: flex; align-items: center; gap: 6px; flex: none; max-width: 55%; overflow: hidden; white-space: nowrap; }
-  nav#crumbs .trail > * { overflow: hidden; text-overflow: ellipsis; }
-  nav#crumbs .cats { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 16px; border-left: 1px solid var(--panel-2);
-    overflow-x: auto; white-space: nowrap; min-width: 0; -webkit-overflow-scrolling: touch; }
+  /* Bottom bar: one row that runs off the right edge and scrolls sideways, never wraps.
+     Left to right: Home and section buttons, then (inside a payload) the breadcrumb and that payload's categories. */
+  nav#crumbs { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; padding: 10px 24px; background: var(--panel);
+    border-top: 1px solid var(--panel-2); font-size: 20px; min-height: 64px; flex: none; white-space: nowrap;
+    overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
+  nav#crumbs::-webkit-scrollbar { display: none; }
+  nav#crumbs > * { flex: none; }
+  nav#crumbs .menu, nav#crumbs .trail, nav#crumbs .cats { display: flex; align-items: center; gap: 8px; flex: none; }
+  nav#crumbs .trail, nav#crumbs .cats { padding-left: 14px; border-left: 1px solid var(--panel-2); gap: 6px; }
+  nav#crumbs .cats { gap: 8px; }
   nav#crumbs .cats .lbl { color: var(--muted); font-size: 16px; margin-right: 2px; flex: none; }
-  nav#crumbs .cats button.chip { flex: none; background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 18px; padding: 10px 16px; border-radius: 999px; }
-  nav#crumbs .cats button.chip.on { background: var(--accent); color: #0b1220; }
+  nav#crumbs button.chip { flex: none; background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 18px; padding: 10px 18px; border-radius: 999px; }
+  nav#crumbs button.chip.on { background: var(--accent); color: #0b1220; }
+  .section-h { scroll-margin-top: 8px; color: var(--text); font-size: 26px; margin-top: 22px; }
+  .section-h:first-child { margin-top: 6px; }
   nav#crumbs button { background: none; border: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
   nav#crumbs button:active { background: var(--panel-2); }
   nav#crumbs .sep { color: var(--muted); }
@@ -108,7 +113,7 @@
 </head>
 <body>
   <header>
-    <h1 id="title">Demo Video Library</h1>
+    <h1 id="title">Capabilities</h1>
     <div class="admin">
       <button id="manageBtn" type="button">Manage</button>
       <button id="uploadBtn" class="primary" type="button">Upload</button>
@@ -118,7 +123,7 @@
 
   <main id="view" aria-live="polite"></main>
 
-  <nav id="crumbs" aria-label="Breadcrumb"></nav>
+  <nav id="crumbs" aria-label="Menu"></nav>
 
   <div id="player" role="dialog" aria-label="Video player">
     <video id="video" playsinline webkit-playsinline controls preload="auto"></video>
