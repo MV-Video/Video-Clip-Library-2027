@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Demo Video Library</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Demo Videos">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel-2: #334155; --text: #f1f5f9; --muted: #94a3b8;
+    --accent: #38bdf8; --danger: #f87171; --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px 8px; gap: 16px; }
+  #title { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .admin { display: flex; gap: 10px; }
+  .admin button { background: var(--panel); border: 1px solid var(--panel-2); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
+  .admin button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
+  body.locked .admin { display: none; }
+
+  main { flex: 1; overflow-y: auto; padding: 12px 28px 24px; -webkit-overflow-scrolling: touch; }
+  h2 { font-size: 24px; margin: 6px 0 18px; font-weight: 600; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
+  .card { background: var(--panel); border: none; border-radius: var(--radius); padding: 0; overflow: hidden;
+    text-align: left; display: flex; flex-direction: column; transition: transform .12s; }
+  .card:active { transform: scale(.97); }
+  .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--panel-2); }
+  .card .label { padding: 14px 18px 18px; font-size: 22px; font-weight: 600; }
+  .card .sub { padding: 0 18px 16px; margin-top: -10px; color: var(--muted); font-size: 16px; }
+
+  .list { display: flex; flex-direction: column; gap: 14px; max-width: 900px; }
+  .row { display: flex; align-items: center; gap: 18px; background: var(--panel); border: none; border-radius: var(--radius);
+    padding: 22px 24px; font-size: 24px; font-weight: 600; text-align: left; min-height: 84px; }
+  .row:active { background: var(--panel-2); }
+  .row .count { margin-left: auto; color: var(--muted); font-size: 18px; font-weight: 400; }
+  .row .chev { color: var(--muted); font-size: 28px; }
+  .row img.thumb { width: 128px; height: 72px; object-fit: cover; border-radius: 10px; background: #000; flex: none; }
+  .row .ph { width: 128px; height: 72px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; flex: none; font-size: 28px; }
+  .empty { color: var(--muted); font-size: 20px; padding: 30px 4px; line-height: 1.5; }
+
+  nav#crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 14px 24px; background: var(--panel);
+    border-top: 1px solid var(--panel-2); font-size: 20px; min-height: 64px; }
+  nav#crumbs button { background: none; border: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
+  nav#crumbs button:active { background: var(--panel-2); }
+  nav#crumbs .sep { color: var(--muted); }
+  nav#crumbs .current { padding: 8px 10px; color: var(--text); font-weight: 600; }
+
+  /* Full-screen player */
+  #player { position: fixed; inset: 0; background: #000; z-index: 50; display: none; }
+  #player.open { display: block; }
+  #player video { width: 100%; height: calc(100% - 64px - env(safe-area-inset-bottom)); object-fit: contain; background: #000; }
+  #player .close { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right));
+    background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 12px 22px; font-size: 20px; font-weight: 600; }
+  #player .vtitle { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left));
+    font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none; }
+  #player .crumbs-overlay { position: absolute; left: 0; right: 0; bottom: 0; }
+
+  /* Upload / manage panel */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--panel-2); border-radius: 22px; padding: 26px 28px;
+    width: min(680px, 92vw); max-height: 88vh; overflow-y: auto; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 18px; font-size: 24px; }
+  dialog label { display: block; margin: 14px 0 6px; color: var(--muted); font-size: 16px; }
+  dialog select, dialog input[type=text] { width: 100%; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); }
+  dialog .actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
+  dialog .actions button { border-radius: 12px; padding: 12px 20px; font-size: 18px; border: 1px solid var(--panel-2); background: var(--panel-2); }
+  dialog .actions button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
+  #pickBtn { width: 100%; margin-top: 18px; padding: 18px; font-size: 20px; border-radius: 14px; border: 2px dashed var(--accent); background: transparent; color: var(--accent); font-weight: 600; }
+  #status { margin-top: 14px; min-height: 24px; color: var(--accent); font-size: 17px; }
+  .mrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--panel-2); font-size: 17px; }
+  .mrow .meta { flex: 1; min-width: 0; }
+  .mrow .meta small { color: var(--muted); display: block; }
+  .mrow button { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 8px 12px; }
+  .storage { color: var(--muted); font-size: 15px; margin-top: 14px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Demo Video Library</h1>
+    <div class="admin">
+      <button id="manageBtn" type="button">Manage</button>
+      <button id="uploadBtn" class="primary" type="button">Upload</button>
+      <button id="lockBtn" type="button" title="Hide admin buttons. Hold the title for 3 seconds to show them again.">Lock</button>
+    </div>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav id="crumbs" aria-label="Breadcrumb"></nav>
+
+  <div id="player" role="dialog" aria-label="Video player">
+    <video id="video" playsinline webkit-playsinline controls preload="auto"></video>
+    <div class="vtitle" id="vtitle"></div>
+    <button class="close" id="closePlayer" type="button">Done</button>
+  </div>
+
+  <dialog id="uploadDlg">
+    <h3>Add videos</h3>
+    <label for="upPayload">Payload</label>
+    <select id="upPayload"></select>
+    <label for="upCategory">Category</label>
+    <select id="upCategory"></select>
+    <label for="upTitle">Title (optional, single video only; defaults to the file name)</label>
+    <input id="upTitle" type="text" placeholder="e.g. Quick start in 60 seconds">
+    <input id="upFile" type="file" accept="video/mp4,video/quicktime,video/*" multiple hidden>
+    <button id="pickBtn" type="button">Choose MP4 files…</button>
+    <div id="status"></div>
+    <div class="actions"><button type="button" data-close>Close</button></div>
+  </dialog>
+
+  <dialog id="manageDlg">
+    <h3>Videos on this iPad</h3>
+    <div id="manageList"></div>
+    <div class="storage" id="storageInfo"></div>
+    <div class="actions"><button type="button" data-close>Close</button></div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

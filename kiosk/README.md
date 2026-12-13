@@ -1,0 +1,62 @@
+# Demo Video Kiosk (prototype)
+
+A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, no build step, no extra software.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | Page layout and styles |
+| `app.js` | Navigation, breadcrumbs, upload, on-device video storage (IndexedDB), playback, lock, idle reset |
+| `config.js` | **Edit this** to set the title, payload names, images and categories |
+| `sw.js` | Service worker that keeps the app working offline. Bump `VERSION` after any change |
+| `manifest.webmanifest`, `icons/` | Home Screen name and icon |
+| `images/` | Payload images (placeholders now) |
+
+## Hosting (needs HTTPS)
+
+Offline mode only works over HTTPS (or `localhost`). Any free static host works: Netlify (drag the folder onto the Deploys page), GitHub Pages, or Cloudflare Pages. Upload the whole folder as-is; `index.html` must be at the top.
+
+To try it on a computer first: in this folder run `python3 -m http.server 8000` and open http://localhost:8000.
+
+## Install on the iPad
+
+1. Open the kiosk's web address in **Safari**.
+2. Tap **Share** (on iPadOS 26 it may be under the **⋯** button), then **Add to Home Screen**.
+3. Leave **Open as Web App** on, keep or change the name, tap **Add**.
+4. From now on, open the kiosk **from its Home Screen icon**, not from Safari. The Home Screen app has its own storage, so videos added in Safari will not appear there.
+
+## Load videos
+
+1. In the kiosk, tap **Upload**, pick a payload and category, then **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
+2. Videos are saved on the iPad and play with no internet. **Manage** lists them, shows space used, and lets you delete.
+3. Test offline: turn on Airplane Mode, close the app (swipe it away), reopen it, play a video.
+
+Tips: one-minute H.264 MP4s at 1080p are usually 50–150 MB. Keep at least a few GB free on the iPad. Removing the Home Screen icon deletes the stored videos.
+
+## Kiosk mode
+
+- **Lock** hides Upload, Manage and Lock. To show them again, press and hold the title for 3 seconds.
+- The app returns to Home after 2 minutes with no touches (not while a video is playing).
+
+## Guided Access (keeps visitors inside the kiosk)
+
+One-time setup:
+
+1. **Settings > Accessibility > Guided Access**, turn it **on**.
+2. **Passcode Settings > Set Guided Access Passcode**, choose a code only staff know (Face ID/Touch ID can also end it).
+3. Optional: in the same screen, set **Display Auto-Lock** to **Never** so the screen stays on.
+
+Each time you start the kiosk:
+
+1. Open the kiosk from its Home Screen icon.
+2. **Triple-click the top button** (the power button; on Face ID iPads, the top button as well).
+3. Under **Options**, turn **off** Sleep/Wake Button; leave Touch on. Optionally circle the area at the top to disable taps there.
+4. Tap **Start**.
+5. To end: triple-click the top button, enter the passcode, tap **End**.
+
+Keep the iPad on its charger while it is on display.
+
+## Changing content
+
+- Edit `config.js` (names, categories, image paths), drop new images in `images/`, add any new image paths to the `SHELL` list in `sw.js`, bump `VERSION` in `sw.js`, and re-upload the folder. Already-loaded videos stay on the iPad as long as payload and category `id`s are unchanged.
