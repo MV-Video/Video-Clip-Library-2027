@@ -67,7 +67,7 @@
 
   function renderHome(view) {
     view.append(el("h2", {}, "Choose a payload"));
-    const grid = el("div", { class: "grid" });
+    const grid = el("div", { class: "strip" });
     for (const p of CFG.payloads) {
       const n = vidsFor(p.id).length;
       grid.append(el("button", { class: "card", type: "button", onclick: () => go({ payloadId: p.id }) },
@@ -97,13 +97,15 @@
         document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add MP4 clips to this category.")));
       return;
     }
-    const list = el("div", { class: "list" });
+    // Clips run off the right edge in one sideways-scrolling row of thumbnail cards.
+    const strip = el("div", { class: "strip clips" });
     for (const v of vs) {
-      list.append(el("button", { class: "row", type: "button", onclick: () => play(v) },
-        v.thumb ? el("img", { class: "thumb", src: v.thumb, alt: "" }) : el("span", { class: "ph" }, "▶"),
-        v.title, el("span", { class: "count" }, fmtDur(v.duration)), el("span", { class: "chev" }, "›")));
+      strip.append(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
+        v.thumb ? el("img", { class: "thumb16", src: v.thumb, alt: "" }) : el("span", { class: "ph16" }, "▶"),
+        el("div", { class: "label" }, v.title),
+        el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
     }
-    view.append(list);
+    view.append(strip);
   }
 
   function renderCrumbs(nav, p, c, v) {
@@ -112,12 +114,24 @@
     if (p) parts.push([p.name, () => go({ payloadId: p.id })]);
     if (c) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
     if (v) parts.push([v.title, null]);
+    const trail = el("div", { class: "trail" });
     parts.forEach(([label, fn], i) => {
-      if (i) nav.append(el("span", { class: "sep" }, "›"));
+      if (i) trail.append(el("span", { class: "sep" }, "›"));
       const last = i === parts.length - 1;
-      nav.append(last ? el("span", { class: "current" }, label)
-                      : el("button", { type: "button", onclick: () => { closePlayer(); fn(); } }, label));
+      trail.append(last ? el("span", { class: "current" }, label)
+                        : el("button", { type: "button", onclick: () => { closePlayer(); fn(); } }, label));
     });
+    nav.append(trail);
+    // Once inside a payload, every one of its categories stays one tap away at the bottom of the screen.
+    if (p) {
+      const cats = el("div", { class: "cats" }, el("span", { class: "lbl" }, "Categories"));
+      for (const cat of p.categories) {
+        const on = c && cat.id === c.id;
+        cats.append(el("button", { class: on ? "chip on" : "chip", type: "button", "aria-current": on ? "page" : "false",
+          onclick: () => { closePlayer(); go({ payloadId: p.id, categoryId: cat.id }); } }, cat.name));
+      }
+      nav.append(cats);
+    }
   }
 
   /* ---------- Playback ---------- */
