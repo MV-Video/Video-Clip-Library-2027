@@ -1,0 +1,285 @@
+/* Demo video kiosk: navigation, IndexedDB video storage, playback, offline. */
+(() => {
+  "use strict";
+  const CFG = window.KIOSK_CONFIG;
+  const IDLE_MS = 120000;          // return to Home after 2 minutes with no touches
+  const UNLOCK_HOLD_MS = 3000;     // hold the title this long to show admin buttons again
+
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  };
+
+  /* ---------- IndexedDB ---------- */
+  // "meta" holds small records for listing; "blobs" holds the video files keyed by the same id.
+  let dbp;
+  function db() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      const r = indexedDB.open("kiosk", 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        const m = d.createObjectStore("meta", { keyPath: "id" });
+        m.createIndex("byCat", ["payloadId", "categoryId"]);
+        d.createObjectStore("blobs");
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+  const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+  async function allMeta() { const d = await db(); return req(d.transaction("meta").objectStore("meta").getAll()); }
+  async function getBlob(id) { const d = await db(); return req(d.transaction("blobs").objectStore("blobs").get(id)); }
+  async function putVideo(meta, blob) {
+    const d = await db(); const tx = d.transaction(["meta", "blobs"], "readwrite");
+    tx.objectStore("blobs").put(blob, meta.id); tx.objectStore("meta").put(meta); return done(tx);
+  }
+  async function deleteVideo(id) {
+    const d = await db(); const tx = d.transaction(["meta", "blobs"], "readwrite");
+    tx.objectStore("blobs").delete(id); tx.objectStore("meta").delete(id); return done(tx);
+  }
+
+  /* ---------- State + navigation ---------- */
+  let state = { payloadId: null, categoryId: null };
+  let videos = [];
+  const payload = (id) => CFG.payloads.find((p) => p.id === id);
+  const category = (p, id) => p && p.categories.find((c) => c.id === id);
+  const vidsFor = (pid, cid) => videos.filter((v) => v.payloadId === pid && (cid == null || v.categoryId === cid))
+                                      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+
+  function go(next) { state = { payloadId: null, categoryId: null, ...next }; render(); $("#view").scrollTop = 0; }
+
+  function render() {
+    const view = $("#view"); view.replaceChildren();
+    const p = payload(state.payloadId), c = category(p, state.categoryId);
+    if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
+    renderCrumbs($("#crumbs"), p, c, null);
+  }
+
+  function renderHome(view) {
+    view.append(el("h2", {}, "Choose a payload"));
+    const grid = el("div", { class: "grid" });
+    for (const p of CFG.payloads) {
+      const n = vidsFor(p.id).length;
+      grid.append(el("button", { class: "card", type: "button", onclick: () => go({ payloadId: p.id }) },
+        el("img", { src: p.image, alt: "" }),
+        el("div", { class: "label" }, p.name),
+        el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
+    }
+    view.append(grid);
+  }
+
+  function renderPayload(view, p) {
+    view.append(el("h2", {}, `${p.name}: choose a category`));
+    const list = el("div", { class: "list" });
+    for (const c of p.categories) {
+      const n = vidsFor(p.id, c.id).length;
+      list.append(el("button", { class: "row", type: "button", onclick: () => go({ payloadId: p.id, categoryId: c.id }) },
+        c.name, el("span", { class: "count" }, n === 1 ? "1 video" : `${n} videos`), el("span", { class: "chev" }, "›")));
+    }
+    view.append(list);
+  }
+
+  function renderCategory(view, p, c) {
+    view.append(el("h2", {}, `${p.name} · ${c.name}`));
+    const vs = vidsFor(p.id, c.id);
+    if (!vs.length) {
+      view.append(el("div", { class: "empty" }, "No videos here yet.",
+        document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add MP4 clips to this category.")));
+      return;
+    }
+    const list = el("div", { class: "list" });
+    for (const v of vs) {
+      list.append(el("button", { class: "row", type: "button", onclick: () => play(v) },
+        v.thumb ? el("img", { class: "thumb", src: v.thumb, alt: "" }) : el("span", { class: "ph" }, "▶"),
+        v.title, el("span", { class: "count" }, fmtDur(v.duration)), el("span", { class: "chev" }, "›")));
+    }
+    view.append(list);
+  }
+
+  function renderCrumbs(nav, p, c, v) {
+    nav.replaceChildren();
+    const parts = [["Home", () => go({})]];
+    if (p) parts.push([p.name, () => go({ payloadId: p.id })]);
+    if (c) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
+    if (v) parts.push([v.title, null]);
+    parts.forEach(([label, fn], i) => {
+      if (i) nav.append(el("span", { class: "sep" }, "›"));
+      const last = i === parts.length - 1;
+      nav.append(last ? el("span", { class: "current" }, label)
+                      : el("button", { type: "button", onclick: () => { closePlayer(); fn(); } }, label));
+    });
+  }
+
+  /* ---------- Playback ---------- */
+  let currentUrl = null;
+  async function play(v) {
+    const blob = await getBlob(v.id);
+    if (!blob) { alert("This video file is missing. Please upload it again."); return; }
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = URL.createObjectURL(blob);
+    const video = $("#video");
+    video.src = currentUrl;
+    $("#vtitle").textContent = v.title;
+    $("#player").classList.add("open");
+    renderCrumbs($("#crumbs"), payload(v.payloadId), category(payload(v.payloadId), v.categoryId), v);
+    // Breadcrumbs stay visible over the player so visitors can always get back.
+    $("#player").append($("#crumbs"));
+    $("#crumbs").classList.add("crumbs-overlay");
+    try { await video.play(); } catch { /* user can press play */ }
+  }
+  function closePlayer() {
+    const video = $("#video");
+    if (!$("#player").classList.contains("open")) return;
+    video.pause(); video.removeAttribute("src"); video.load();
+    if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
+    $("#player").classList.remove("open");
+    $("#crumbs").classList.remove("crumbs-overlay");
+    document.body.insertBefore($("#crumbs"), $("#player"));
+    render();
+  }
+  $("#closePlayer").addEventListener("click", closePlayer);
+  $("#video").addEventListener("ended", () => setTimeout(closePlayer, 1500));
+
+  /* ---------- Upload ---------- */
+  function fillSelects() {
+    const ps = $("#upPayload"), cs = $("#upCategory");
+    ps.replaceChildren(...CFG.payloads.map((p) => el("option", { value: p.id }, p.name)));
+    if (state.payloadId) ps.value = state.payloadId;
+    const fillCats = () => {
+      const p = payload(ps.value);
+      cs.replaceChildren(...p.categories.map((c) => el("option", { value: c.id }, c.name)));
+      if (p.id === state.payloadId && state.categoryId) cs.value = state.categoryId;
+    };
+    ps.onchange = fillCats; fillCats();
+  }
+
+  // Read duration and grab a thumbnail frame. Never blocks the upload if it fails.
+  function probe(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+      let duration = 0;
+      const finish = (thumb) => { URL.revokeObjectURL(url); resolve({ duration, thumb }); };
+      const timer = setTimeout(() => finish(null), 8000);
+      v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = Math.min(1, duration / 2); };
+      v.onseeked = () => {
+        clearTimeout(timer);
+        try {
+          const c = document.createElement("canvas"); c.width = 320; c.height = 180;
+          const ctx = c.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 320, 180);
+          const r = Math.min(320 / v.videoWidth, 180 / v.videoHeight) || 1;
+          const w = v.videoWidth * r, h = v.videoHeight * r;
+          ctx.drawImage(v, (320 - w) / 2, (180 - h) / 2, w, h);
+          finish(c.toDataURL("image/jpeg", 0.7));
+        } catch { finish(null); }
+      };
+      v.onerror = () => { clearTimeout(timer); finish(null); };
+    });
+  }
+
+  $("#pickBtn").addEventListener("click", () => $("#upFile").click());
+  $("#upFile").addEventListener("change", async (e) => {
+    const files = [...e.target.files]; e.target.value = "";
+    if (!files.length) return;
+    const status = $("#status"), pid = $("#upPayload").value, cid = $("#upCategory").value;
+    const customTitle = $("#upTitle").value.trim();
+    let ok = 0;
+    for (const [i, f] of files.entries()) {
+      status.textContent = `Saving ${i + 1} of ${files.length}: ${f.name}…`;
+      try {
+        const { duration, thumb } = await probe(f);
+        const meta = {
+          id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+          payloadId: pid, categoryId: cid,
+          title: (files.length === 1 && customTitle) || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
+          type: f.type || "video/mp4", size: f.size, duration, thumb, added: Date.now()
+        };
+        await putVideo(meta, f);
+        ok++;
+      } catch (err) {
+        status.textContent = `Could not save ${f.name}: ${err && err.message ? err.message : err}. The iPad may be out of space.`;
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+    }
+    videos = await allMeta();
+    status.textContent = `Saved ${ok} of ${files.length} video${files.length > 1 ? "s" : ""}. They play offline from now on.`;
+    $("#upTitle").value = "";
+    render();
+  });
+  $("#uploadBtn").addEventListener("click", () => { fillSelects(); $("#status").textContent = ""; $("#uploadDlg").showModal(); });
+
+  /* ---------- Manage ---------- */
+  async function renderManage() {
+    const box = $("#manageList"); box.replaceChildren();
+    if (!videos.length) box.append(el("div", { class: "empty" }, "No videos stored yet."));
+    for (const v of [...videos].sort((a, b) => a.payloadId.localeCompare(b.payloadId) || a.categoryId.localeCompare(b.categoryId))) {
+      const p = payload(v.payloadId), c = category(p, v.categoryId);
+      box.append(el("div", { class: "mrow" },
+        el("div", { class: "meta" }, v.title, el("small", {}, `${p ? p.name : "?"} › ${c ? c.name : "?"} · ${fmtSize(v.size)} · ${fmtDur(v.duration)}`)),
+        el("button", { type: "button", onclick: async () => {
+          if (!confirm(`Delete "${v.title}" from this iPad?`)) return;
+          await deleteVideo(v.id); videos = await allMeta(); renderManage(); render();
+        } }, "Delete")));
+    }
+    const info = $("#storageInfo");
+    if (navigator.storage && navigator.storage.estimate) {
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+      info.textContent = `Using ${fmtSize(usage)} of about ${fmtSize(quota)} available to this app.` +
+        (persisted ? " Storage is marked persistent." : "");
+    }
+  }
+  $("#manageBtn").addEventListener("click", async () => { await renderManage(); $("#manageDlg").showModal(); });
+  document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+
+  /* ---------- Lock (kiosk mode) ---------- */
+  const setLocked = (on) => { document.body.classList.toggle("locked", on); localStorage.setItem("kioskLocked", on ? "1" : "0"); render(); };
+  $("#lockBtn").addEventListener("click", () => setLocked(true));
+  let holdTimer = null;
+  const title = $("#title");
+  const startHold = () => { holdTimer = setTimeout(() => setLocked(false), UNLOCK_HOLD_MS); };
+  const endHold = () => clearTimeout(holdTimer);
+  title.addEventListener("pointerdown", startHold);
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => title.addEventListener(ev, endHold));
+
+  /* ---------- Idle reset ---------- */
+  let idleTimer;
+  const resetIdle = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      const playing = $("#player").classList.contains("open") && !$("#video").paused;
+      if (playing || document.querySelector("dialog[open]")) return resetIdle();
+      closePlayer(); go({});
+    }, IDLE_MS);
+  };
+  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, resetIdle, { passive: true }));
+  $("#video").addEventListener("ended", resetIdle);
+
+  /* ---------- Helpers ---------- */
+  function fmtDur(s) { if (!s || !isFinite(s)) return ""; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+  function fmtSize(b) { if (!b) return "0 MB"; const gb = b / 1e9; return gb >= 1 ? `${gb.toFixed(1)} GB` : `${(b / 1e6).toFixed(0)} MB`; }
+
+  /* ---------- Start ---------- */
+  async function start() {
+    document.title = CFG.title; title.textContent = CFG.title;
+    document.body.classList.toggle("locked", localStorage.getItem("kioskLocked") === "1");
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    try { videos = await allMeta(); } catch (e) { console.error(e); videos = []; }
+    render(); resetIdle();
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Service worker failed", e));
+    }
+  }
+  start();
+})();
