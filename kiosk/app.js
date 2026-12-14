@@ -158,12 +158,14 @@
   const STACK_MAX = 3;
   function stack(srcs, size) {
     const pics = srcs.slice(0, STACK_MAX), n = pics.length;
+    const step = size === "small" ? 12 : 26;   // pixels each picture sits right of and below the one behind it
     const box = el("span", { class: size ? `stack ${size}` : "stack", "aria-hidden": "true" });
-    box.style.setProperty("--n", n);
     // Back to front, so the first picture is drawn last and sits on top.
     for (let i = n - 1; i >= 0; i--) {
       const layer = pics[i] ? el("img", { src: pics[i], alt: "" }) : el("span", { class: "blank" }, "▶");
-      layer.style.setProperty("--i", n - 1 - i);
+      const off = (n - 1 - i) * step, shrink = (n - 1) * step;
+      Object.assign(layer.style, { left: `${off}px`, top: `${off}px`,
+        width: `calc(100% - ${shrink}px)`, height: `calc(100% - ${shrink}px)` });
       box.append(layer);
     }
     return box;

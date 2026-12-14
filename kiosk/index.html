@@ -61,17 +61,14 @@
   .row img.thumb { width: 128px; height: 72px; object-fit: cover; border-radius: 10px; background: #000; flex: none; }
   .row .ph { width: 128px; height: 72px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; flex: none; font-size: 28px; }
   /* Stacked pictures for a payload or category with more than one video: up to three, each stepped
-     --step to the right and down from the one behind it. All layers share one grid cell. */
-  .stack { --step: 14px; display: grid; grid-template-columns: minmax(0, 1fr); padding: 12px 12px 0; background: var(--panel); }
-  .stack > * { grid-area: 1 / 1; border-radius: 12px; overflow: hidden;
-    width: calc(100% - (var(--n) - 1) * var(--step)); justify-self: start; align-self: start;
-    margin: calc(var(--i) * var(--step)) 0 calc((var(--n) - 1 - var(--i)) * var(--step)) calc(var(--i) * var(--step));
-    box-shadow: 0 2px 10px rgba(0,0,0,.55); outline: 1px solid rgba(255,255,255,.18); }
-  .card .stack > img { width: calc(100% - (var(--n) - 1) * var(--step)); aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
-  .stack > .blank { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: 40px; }
-  .stack.small { --step: 6px; padding: 0; background: none; flex: none; width: 140px; }
-  .stack.small > * { border-radius: 8px; }
-  .stack.small > img, .stack.small > .blank { aspect-ratio: 16 / 9; object-fit: cover; font-size: 22px; }
+     right and down from the one behind it. app.js places each layer with plain pixel offsets. */
+  .stack { position: relative; display: block; flex: none; margin: 12px 12px 0; aspect-ratio: 4 / 3; }
+  .stack > * { position: absolute; display: block; box-sizing: border-box; border-radius: 12px; overflow: hidden;
+    border: 2px solid rgba(255,255,255,.55); box-shadow: -3px -3px 12px rgba(0,0,0,.6); background: #000; }
+  .card .stack > img, .stack > img { aspect-ratio: auto; object-fit: cover; max-width: none; }
+  .stack > .blank { display: grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: 40px; }
+  .stack.small { margin: 0; width: 150px; aspect-ratio: 16 / 9; }
+  .stack.small > * { border-radius: 8px; border-width: 1.5px; font-size: 22px; }
   .empty { color: var(--muted); font-size: 20px; padding: 30px 4px; line-height: 1.5; }
 
   /* Bottom bar: one row that runs off the right edge and scrolls sideways, never wraps.
