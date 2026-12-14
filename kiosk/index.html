@@ -39,7 +39,7 @@
      Card width is set so part of the next card always peeks in, which tells people they can swipe. */
   .strip { display: flex; gap: 22px; overflow-x: auto; overflow-y: hidden; margin: 0 -28px; padding: 4px 28px 18px;
     scroll-snap-type: x mandatory; scroll-padding: 0 28px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
-  .strip > .card { flex: 0 0 clamp(240px, 30vw, 340px); scroll-snap-align: start; }
+  .strip > .card { min-width: 0; flex: 0 0 clamp(240px, 30vw, 340px); scroll-snap-align: start; }
   .strip.clips > .card { flex-basis: clamp(260px, 34vw, 400px); }
   .card .thumb16 { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; }
   .card .ph16 { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--panel-2); font-size: 44px; color: var(--muted); }
@@ -62,7 +62,9 @@
   .row .ph { width: 128px; height: 72px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; flex: none; font-size: 28px; }
   /* Stacked pictures for a payload or category with more than one video: up to three, each stepped
      right and down from the one behind it. app.js places each layer with plain pixel offsets. */
-  .stack { position: relative; display: block; flex: none; margin: 12px 12px 0; aspect-ratio: 4 / 3; }
+  /* min-width: 0 and the 18px side margin: Safari otherwise lets a card with a pile grow wider than its slot,
+     which pushes it over the next card. 18px matches the label padding, so the title lines up with the back clip. */
+  .stack { position: relative; display: block; flex: none; margin: 12px 18px 0; min-width: 0; aspect-ratio: 4 / 3; }
   .stack > * { position: absolute; display: block; box-sizing: border-box; border-radius: 12px; overflow: hidden;
     border: 2px solid rgba(255,255,255,.55); box-shadow: -3px -3px 12px rgba(0,0,0,.6); background: #000; }
   .card .stack > img, .stack > img { aspect-ratio: auto; object-fit: cover; max-width: none; }
@@ -89,7 +91,7 @@
   .home-row .group { flex: none; display: flex; flex-direction: column; }
   .home-row .group + .group { padding-left: 22px; border-left: 1px solid var(--panel-2); }
   .home-row .group-cards { display: flex; gap: 22px; }
-  .home-row .group-cards > .card { flex: 0 0 clamp(240px, 30vw, 340px); scroll-snap-align: start; scroll-margin-left: 28px; }
+  .home-row .group-cards > .card { flex: 0 0 clamp(240px, 30vw, 340px); width: clamp(240px, 30vw, 340px); min-width: 0; scroll-snap-align: start; scroll-margin-left: 28px; }
   .section-h { color: var(--text); font-size: 26px; margin: 6px 0 14px; }
   nav#crumbs button { background: none; border: none; outline: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
   nav#crumbs button:active { background: var(--panel-2); }
