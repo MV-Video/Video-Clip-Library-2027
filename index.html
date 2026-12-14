@@ -256,6 +256,80 @@
     .srow .s-place { grid-column: 3 / 4; }
     .prow { grid-template-columns: 150px minmax(0, 1fr); }
   }
+  /* iPhone and other phone-sized screens (portrait under 600px wide, or landscape under 500px tall).
+     iPads never match this, so the iPad layout above is unchanged. Everything is scaled down so the header,
+     a full row of objects and the bottom bar all fit on screen at once. */
+  @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+    header { padding: 8px 14px 8px; padding-top: calc(8px + env(safe-area-inset-top)); gap: 10px; }
+    .brand { margin-left: 0; gap: 8px; }
+    .brand .logo { height: 28px; }
+    #title { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .admin { gap: 6px; flex: none; }
+    .admin button { padding: 7px 10px; font-size: 14px; border-radius: 10px; }
+    .admin button.icon { padding: 5px 8px; }
+    .admin button.icon svg { width: 20px; height: 20px; }
+    main { padding: 6px 16px 10px; }
+    .strip { gap: 14px; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; }
+    .home-row .group + .group { padding-left: 14px; }
+    .home-row .group-cards { gap: 14px; }
+    .home-row .group-cards > .card, .strip > .card { flex-basis: var(--phone-card); width: var(--phone-card); scroll-margin-left: 16px; }
+    .strip.clips > .card { flex-basis: calc(var(--phone-card) * 1.15); }
+    .section-h { font-size: 19px; margin: 4px 0 8px; }
+    h2 { font-size: 18px; margin: 4px 0 10px; }
+    .head { gap: 10px; margin: 4px 0 10px; }
+    button.back { padding: 7px 12px 7px 10px; font-size: 16px; }
+    .card .label { padding: 8px 12px 10px; font-size: 16px; }
+    .card.clip .label { font-size: 15px; }
+    .card .sub, .card .dur { padding: 0 12px 10px; margin-top: -6px; font-size: 13px; }
+    .card .desc { padding: 0 12px; margin: -6px 0 8px; font-size: 13px; }
+    .card .badge { top: 6px; left: 6px; min-width: 24px; height: 24px; font-size: 13px; }
+    .objpic .num { font-size: 20px; }
+    .empty { font-size: 15px; padding: 16px 4px; }
+    .stack { margin: 8px 12px 0; }
+    nav#crumbs { min-height: 46px; padding: 4px 14px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); gap: 14px; }
+    nav#crumbs .menu { gap: 10px; }
+    nav#crumbs button.chip { font-size: 15px; padding: 8px 4px; }
+    nav#crumbs .menu .bar { height: 18px; }
+    #player .close, #player .edit { padding: 8px 16px; font-size: 16px; }
+    #player .vtitle { left: calc(120px + env(safe-area-inset-left)); top: calc(24px + env(safe-area-inset-top)); font-size: 16px;
+      right: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    dialog { padding: 18px 16px; width: 96vw; max-height: 92vh; border-radius: 18px; }
+    dialog h3 { font-size: 20px; margin-bottom: 10px; }
+    dialog label { margin: 10px 0 4px; font-size: 14px; }
+    dialog select, dialog input[type=text] { font-size: 16px; padding: 10px; }
+    dialog .actions { margin-top: 14px; }
+    dialog .actions button { padding: 10px 16px; font-size: 16px; }
+    #pickBtn { padding: 12px; font-size: 17px; margin-top: 12px; }
+    #entryDlg { width: 96vw; }
+    #entryDlg .e-head { gap: 10px; margin-bottom: 8px; }
+    #entryDlg .e-top { gap: 12px; }
+    #entryDlg .e-thumb { width: 140px; }
+    #entryDlg label.e-field { margin-top: 10px; }
+    #entryDlg .e-row { gap: 16px; flex-wrap: wrap; }
+    #entryDlg input[type=number] { width: 80px; font-size: 16px; padding: 10px; }
+    /* Settings: each video becomes a compact two-column card instead of one wide row. */
+    #settingsDlg { width: 96vw; }
+    #settingsDlg .s-head { padding: 16px 16px 4px; }
+    #settingsDlg .s-body { padding: 4px 16px 10px; }
+    #settingsDlg .actions { padding: 10px 16px 14px; }
+    .srow { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+    .srow > * { grid-column: auto; }
+    .srow .s-thumb { width: 96px; }
+    .srow .s-text, .srow .s-place { grid-column: 1 / -1; }
+    .prow { grid-template-columns: 1fr; gap: 4px; }
+  }
+  /* Phone card size: portrait shows about two objects; landscape sizes them by height so a whole card fits. */
+  @media (max-width: 600px) {
+    :root { --phone-card: clamp(140px, 42vw, 200px); }
+    /* Portrait phone: tighter bottom bar so all five buttons fit across without scrolling. */
+    nav#crumbs { padding-left: 8px; padding-right: 8px; }
+    nav#crumbs .menu { gap: 5px; }
+    nav#crumbs button.chip { font-size: 12.5px; padding: 8px 2px; }
+    nav#crumbs .menu .bar { width: 1.5px; height: 16px; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    :root { --phone-card: clamp(120px, calc((100vh - 200px) * 4 / 3), 220px); }
+  }
 </style>
 </head>
 <body>

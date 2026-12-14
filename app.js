@@ -114,7 +114,7 @@
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
-  // Home is split into sections (S&R, Medical, Kinetic...). Payloads with no known section go under "More" at the end.
+  // Home is split into sections (S&R, Medical, Agriculture, Kinetic...). Payloads with no known section go under "More" at the end.
   function homeSections() {
     const secs = (CFG.sections || []).map((s) => ({ ...s, payloads: CFG.payloads.filter((p) => p.section === s.id) }));
     const known = new Set(secs.map((s) => s.id));
@@ -132,7 +132,7 @@
     for (const s of homeSections()) {
       const cards = el("div", { class: "group-cards" });
       for (const p of s.payloads) {
-        // An "inline" payload (Platform Overview) has no card of its own: its videos and empty slots sit right on Home,
+        // An "inline" payload (Airframe) has no card of its own: its videos and empty slots sit right on Home,
         // each one the same size and look as every other object.
         if (p.inline) {
           const vs = vidsFor(p.id);
@@ -143,7 +143,7 @@
           }
           continue;
         }
-        // Every other payload is one video object, the same as a Platform Overview slot: with a video, tapping plays it;
+        // Every other payload is one video object, the same as a Airframe slot: with a video, tapping plays it;
         // empty, tapping opens a new video entry for it (unlocked only).
         const v = vidsFor(p.id)[0];
         cards.append(v
@@ -175,7 +175,7 @@
 
   // One numbered object on Home. thumbs are its videos' thumbnails, front first: none (or no thumbnail) shows the
   // gray picture; one shows that thumbnail; more than one shows up to three piled up. The number stays in the corner.
-  // slot: an empty Platform Overview place. Locked, it has nothing to play or add, so it does nothing when tapped.
+  // slot: an empty Airframe place. Locked, it has nothing to play or add, so it does nothing when tapped.
   function objCard(num, thumbs, label, desc, sub, onclick, slot) {
     const pic = !thumbs.length ? emptyPic(num)
       : thumbs.length > 1 ? stack(thumbs)
@@ -376,7 +376,9 @@
   const lastUpload = () => { try { return JSON.parse(localStorage.getItem("kioskLastUpload")) || {}; } catch { return {}; } };
   function fillSelects(pid = state.payloadId || lastUpload().pid, cid = state.payloadId ? state.categoryId : lastUpload().cid) {
     const ps = $("#upPayload"), cs = $("#upCategory");
-    ps.replaceChildren(...CFG.payloads.map((p) => el("option", { value: p.id }, p.name)));
+    // Titles are grouped under Home's sections (S&R, Medical, Agriculture...), in Home order.
+    ps.replaceChildren(...homeSections().map((s) => el("optgroup", { label: s.name },
+      ...s.payloads.map((p) => el("option", { value: p.id }, p.name)))));
     if (pid) ps.value = pid;
     // The text boxes beside each list hold the chosen item's current name, ready to edit.
     const fillCatName = () => { const c = category(payload(ps.value), cs.value); $("#upCategoryName").value = c ? c.name : ""; };
@@ -500,9 +502,9 @@
   // Nothing is stored until Save. Back and Cancel throw the edit away. The record written is the same shape Settings
   // writes, so nothing about how videos are stored on the iPad changes.
   let entry = null;
-  // Category in the entry is one of Home's sections (S&R, Medical, Kinetic, Platform Overview), and Order is which
+  // Category in the entry is one of Home's sections (S&R, Medical, Agriculture, Kinetic, Airframe), and Order is which
   // object in that section the video sits in: 1 is the first object of the section, 2 the next, and so on.
-  // A section with one "inline" payload (Platform Overview) keeps its videos in order inside that payload;
+  // A section with one "inline" payload (Airframe) keeps its videos in order inside that payload;
   // every other section has one object per payload, each holding one video.
   const secPayloads = (secId) => CFG.payloads.filter((p) => (p.section || "more") === secId);
   const inlineOf = (secId) => { const ps = secPayloads(secId); return ps.length === 1 && ps[0].inline ? ps[0] : null; };
@@ -526,7 +528,7 @@
     renderEntry();
     $("#entryDlg").showModal();
   }
-  // The object's number on Home (1-12), for the heading of a new entry.
+  // The object's number on Home (1-15), for the heading of a new entry.
   function homeNumber(pid, slot) {
     let n = 0;
     for (const s of homeSections()) for (const p of s.payloads) {
@@ -680,7 +682,7 @@
   function closeEntry() {
     entry = null;
     if ($("#entryDlg").open) $("#entryDlg").close();
-    // Keep Home's sideways row where it was, so a Platform Overview slot stays in view after Save.
+    // Keep Home's sideways row where it was, so a Airframe slot stays in view after Save.
     const row = $("#view .home-row"), x = row ? row.scrollLeft : 0;
     if ($("#player").classList.contains("open")) closePlayer(); else render();
     const again = $("#view .home-row"); if (again && x) again.scrollLeft = x;
