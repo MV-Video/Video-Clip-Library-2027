@@ -75,5 +75,8 @@ Keep the iPad on its charger while it is on display.
 
 ## Changing content
 
+- Every category shows three places: its videos first, then dashed "empty slots" until there are three. An empty slot never plays. While unlocked, tapping one opens Upload for that category; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
+- Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
+
 - A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu: tapping it plays its first video. Remove the flag to bring the menu back.
 - Edit `config.js` (names, categories, image paths), drop new images in `images/`, add any new image paths to the `SHELL` list in `sw.js`, bump `VERSION` in `sw.js`, and re-upload the folder. Already-loaded videos stay on the iPad as long as payload and category `id`s are unchanged.

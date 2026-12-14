@@ -38,19 +38,29 @@
   .admin button.icon svg { width: 24px; height: 24px; display: block; }
   body.locked .admin { display: none; }
 
+  html, body { overflow: hidden; }
   main { flex: 1; overflow-y: auto; padding: 12px 28px 24px; -webkit-overflow-scrolling: touch; }
+  /* Home and clip rows move only left and right: no up/down scrolling, bounce or drag. */
+  main.sideways { overflow: hidden; touch-action: pan-x; overscroll-behavior: none; }
+  main.sideways .strip { touch-action: pan-x; overscroll-behavior-y: none; }
   h2 { font-size: 24px; margin: 6px 0 18px; font-weight: 600; color: var(--muted); }
 
   /* Image cards sit in one row that runs off the right edge and scrolls sideways.
      Card width is set so part of the next card always peeks in, which tells people they can swipe. */
   .strip { display: flex; gap: 22px; overflow-x: auto; overflow-y: hidden; margin: 0 -28px; padding: 4px 28px 18px;
     scroll-snap-type: x mandatory; scroll-padding: 0 28px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
-  .strip > .card { min-width: 0; flex: 0 0 clamp(240px, 30vw, 340px); scroll-snap-align: start; }
-  .strip.clips > .card { flex-basis: clamp(260px, 34vw, 400px); }
+  /* Tile sizes are 10% under the original 240-340px (clips 260-400px). */
+  .strip > .card { min-width: 0; flex: 0 0 clamp(216px, 27vw, 306px); scroll-snap-align: start; }
+  .strip.clips > .card { flex-basis: clamp(234px, 30.6vw, 360px); }
   .card .thumb16 { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; }
   .card .ph16 { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--panel-2); font-size: 44px; color: var(--muted); }
   .card .dur { color: var(--muted); font-size: 16px; padding: 0 18px 16px; margin-top: -10px; }
   .card.clip .label { font-size: 20px; }
+  /* Empty slot: a dashed placeholder the same size as a clip card. It never plays. */
+  .card.slot { background: transparent; border: 2px dashed var(--panel-2); }
+  .card.slot .ph16 { background: rgba(51,65,85,.35); font-size: 52px; font-weight: 300; }
+  .card.slot .label { color: var(--muted); }
+  div.card.slot:active { transform: none; }
   .card { background: var(--panel); border: none; border-radius: var(--radius); padding: 0; overflow: hidden;
     text-align: left; display: flex; flex-direction: column; transition: transform .12s; }
   .card:active { transform: scale(.97); }
@@ -104,7 +114,7 @@
   .home-row .group { flex: none; display: flex; flex-direction: column; }
   .home-row .group + .group { padding-left: 22px; border-left: 1px solid var(--panel-2); }
   .home-row .group-cards { display: flex; gap: 22px; }
-  .home-row .group-cards > .card { flex: 0 0 clamp(240px, 30vw, 340px); width: clamp(240px, 30vw, 340px); min-width: 0; scroll-snap-align: start; scroll-margin-left: 28px; }
+  .home-row .group-cards > .card { flex: 0 0 clamp(216px, 27vw, 306px); width: clamp(216px, 27vw, 306px); min-width: 0; scroll-snap-align: start; scroll-margin-left: 28px; }
   .section-h { color: var(--text); font-size: 26px; margin: 6px 0 14px; }
   nav#crumbs button { background: none; border: none; outline: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
   nav#crumbs button:active { background: var(--panel-2); }
