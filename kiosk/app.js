@@ -102,6 +102,18 @@
   }
   applyNames();
 
+  // Category names (the sections: S&R, Medical, Agriculture...): config.js gives the defaults; Settings can rename them,
+  // saved on this iPad only. Ids stay the same, so stored videos keep their place. Every Category list, the bottom bar
+  // and the Home headings read these names.
+  const SEC_KEY = "kioskSectionNames";
+  const secEdits = () => { try { return JSON.parse(localStorage.getItem(SEC_KEY)) || {}; } catch { return {}; } };
+  function applySectionNames() {
+    const n = secEdits();
+    for (const sec of CFG.sections || []) { if (sec.baseName == null) sec.baseName = sec.name; sec.name = n[sec.id] || sec.baseName; }
+  }
+  applySectionNames();
+  const secName = (p) => { const sec = (CFG.sections || []).find((x) => x.id === (p && p.section)); return sec ? sec.name : "More"; };
+
   function go(next) { state = { payloadId: null, categoryId: null, ...next }; render(); $("#view").scrollTop = 0; }
 
   function render() {
@@ -707,7 +719,8 @@
       videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
         return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false,
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }; }),
-      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
+      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
+      secs: Object.fromEntries((CFG.sections || []).map((sec) => [sec.id, sec.name]))
     };
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
@@ -716,15 +729,23 @@
 
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
+    // First: the categories. Their names are the choices in every video's Category list, the bottom bar and Home.
+    body.append(el("h4", {}, "Categories"),
+      el("p", { class: "s-hint" }, "These names appear in the bottom bar, on Home, and in every video's Category list. Leave a box empty to go back to the original name."));
+    for (const sec of CFG.sections || []) {
+      const inp = el("input", { type: "text", maxlength: "40", placeholder: sec.baseName, "aria-label": `Category ${sec.baseName} name` });
+      inp.value = draft.secs[sec.id]; inp.addEventListener("input", () => { draft.secs[sec.id] = inp.value; });
+      body.append(el("div", { class: "prow" }, el("b", {}, sec.baseName), inp));
+    }
     if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap an empty tile to add one."));
     const places = [];
-    for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, p.direct ? p.name : `${p.name} › ${c.name}`]);
+    for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c.name}`}`]);
     let group = null;
     for (const d of draft.videos) {
       if (d.v.payloadId + "|" + d.v.categoryId !== group) {
         group = placeKey(d.v);
         const p = payload(d.v.payloadId), c = category(p, d.v.categoryId);
-        body.append(el("h4", {}, p ? (p.direct ? p.name : `${p.name} › ${c ? c.name : "?"}`) : "Unknown payload"));
+        body.append(el("h4", {}, p ? `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c ? c.name : "?"}`}` : "Unknown payload"));
       }
       const order = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric", "aria-label": "Order" });
       order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
@@ -822,6 +843,10 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
+      const secNames = {};
+      for (const sec of CFG.sections || []) { const t = (draft.secs[sec.id] || "").trim(); if (t && t !== sec.baseName) secNames[sec.id] = t; }
+      localStorage.setItem(SEC_KEY, JSON.stringify(secNames));
+      applySectionNames();
       videos = await allMeta();
       draft = null;
       $("#settingsDlg").close();
