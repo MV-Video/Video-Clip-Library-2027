@@ -73,6 +73,8 @@
     const view = $("#view"); view.replaceChildren();
     const p = payload(state.payloadId), c = category(p, state.categoryId);
     if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
+    // Home and a category's clips are one sideways row: those screens never move up or down.
+    view.classList.toggle("sideways", !p || !!c || !!p.direct);
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
@@ -147,9 +149,9 @@
 
   function renderPayload(view, p) {
     if (p.direct) {
+      // Only reached while a direct payload has no video yet: show its empty slots.
       view.append(el("h2", {}, p.name));
-      view.append(el("div", { class: "empty" }, "No video here yet.",
-        document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add an MP4 clip for this payload.")));
+      view.append(clipRow(p, p.categories[0], []));
       return;
     }
     view.append(el("h2", {}, `${p.name}: choose a category`));
@@ -188,12 +190,12 @@
 
   function renderCategory(view, p, c) {
     view.append(el("h2", {}, `${p.name} · ${c.name}`));
-    const vs = vidsFor(p.id, c.id);
-    if (!vs.length) {
-      view.append(el("div", { class: "empty" }, "No videos here yet.",
-        document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add MP4 clips to this category.")));
-      return;
-    }
+    view.append(clipRow(p, c, vidsFor(p.id, c.id)));
+  }
+
+  // Every category shows at least this many places: its videos first, then empty slots until there are three.
+  const MIN_SLOTS = 3;
+  function clipRow(p, c, vs) {
     // Clips run off the right edge in one sideways-scrolling row of thumbnail cards.
     const strip = el("div", { class: "strip clips" });
     for (const v of vs) {
@@ -203,7 +205,17 @@
         v.description ? el("div", { class: "desc" }, v.description) : null,
         el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
     }
-    view.append(strip);
+    // Empty slots never play. Unlocked, tapping one opens Upload for this category; locked, they do nothing.
+    const locked = document.body.classList.contains("locked");
+    for (let i = vs.length; i < MIN_SLOTS; i++) {
+      const kids = [el("span", { class: "ph16" }, locked ? "" : "+"),
+        el("div", { class: "label" }, `Video ${i + 1}`),
+        el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to upload")];
+      strip.append(locked
+        ? el("div", { class: "card clip slot", "aria-disabled": "true" }, ...kids)
+        : el("button", { class: "card clip slot", type: "button", onclick: () => openUpload(p.id, c && c.id) }, ...kids));
+    }
+    return strip;
   }
 
   function renderCrumbs(nav, p, c, v) {
@@ -278,14 +290,14 @@
   $("#video").addEventListener("ended", () => setTimeout(closePlayer, 1500));
 
   /* ---------- Upload ---------- */
-  function fillSelects() {
+  function fillSelects(pid = state.payloadId, cid = state.categoryId) {
     const ps = $("#upPayload"), cs = $("#upCategory");
     ps.replaceChildren(...CFG.payloads.map((p) => el("option", { value: p.id }, p.name)));
-    if (state.payloadId) ps.value = state.payloadId;
+    if (pid) ps.value = pid;
     const fillCats = () => {
       const p = payload(ps.value);
       cs.replaceChildren(...p.categories.map((c) => el("option", { value: c.id }, c.name)));
-      if (p.id === state.payloadId && state.categoryId) cs.value = state.categoryId;
+      if (p.id === pid && cid) cs.value = cid;
     };
     ps.onchange = fillCats; fillCats();
   }
@@ -347,35 +359,15 @@
     $("#upTitle").value = "";
     render();
   });
-  $("#uploadBtn").addEventListener("click", () => { fillSelects(); $("#status").textContent = ""; $("#uploadDlg").showModal(); });
+  function openUpload(pid, cid) { fillSelects(pid, cid); $("#status").textContent = ""; $("#uploadDlg").showModal(); }
+  $("#uploadBtn").addEventListener("click", () => openUpload());
 
-  /* ---------- Manage ---------- */
-  async function renderManage() {
-    const box = $("#manageList"); box.replaceChildren();
-    if (!videos.length) box.append(el("div", { class: "empty" }, "No videos stored yet."));
-    for (const v of [...videos].sort((a, b) => a.payloadId.localeCompare(b.payloadId) || a.categoryId.localeCompare(b.categoryId))) {
-      const p = payload(v.payloadId), c = category(p, v.categoryId);
-      box.append(el("div", { class: "mrow" },
-        el("div", { class: "meta" }, v.title, v.hidden ? el("span", { class: "tag" }, "Hidden") : null, el("small", {}, `${p ? p.name : "?"} › ${c ? c.name : "?"} · ${fmtSize(v.size)} · ${fmtDur(v.duration)}`)),
-        el("button", { type: "button", onclick: async () => {
-          if (!confirm(`Delete "${v.title}" from this iPad?`)) return;
-          await deleteVideo(v.id); videos = await allMeta(); renderManage(); render();
-        } }, "Delete")));
-    }
-    const info = $("#storageInfo");
-    if (navigator.storage && navigator.storage.estimate) {
-      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-      const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
-      info.textContent = `Using ${fmtSize(usage)} of about ${fmtSize(quota)} available to this app.` +
-        (persisted ? " Storage is marked persistent." : "");
-    }
-  }
-  $("#manageBtn").addEventListener("click", async () => { await renderManage(); $("#manageDlg").showModal(); });
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
   /* ---------- Settings ---------- */
   // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
   // Video records keep all their old fields and gain three optional ones: description, order and hidden.
+  // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
   function openSettings() {
@@ -387,10 +379,10 @@
     const seen = {};
     draft = {
       videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
-        return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden }; }),
+        return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false }; }),
       desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
     };
-    renderSettings();
+    renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
     $("#settingsDlg").showModal();
   }
@@ -419,15 +411,25 @@
       place.value = d.place; place.addEventListener("change", () => { d.place = place.value; });
       const show = el("input", { type: "checkbox", "aria-label": "Show this video" });
       show.checked = d.show;
-      const row = el("div", { class: d.show ? "srow" : "srow off" },
+      const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
+      const gone = el("div", { class: "s-gone" }, "Deleted from this iPad when you tap Save.");
+      const del = el("button", { type: "button", class: "s-del" }, "Delete");
+      const row = el("div", { class: "srow" + (d.show ? "" : " off") + (d.del ? " del" : "") },
         el("div", {}, el("span", { class: "s-small" }, "Order"), order),
-        d.v.thumb ? el("img", { class: "s-thumb", src: d.v.thumb, alt: "" }) : el("span", { class: "s-thumb" }, "▶"),
-        el("div", { class: "s-text" }, title, desc),
+        el("div", { class: "s-pic" }, d.v.thumb ? el("img", { class: "s-thumb", src: d.v.thumb, alt: "" }) : el("span", { class: "s-thumb" }, "▶"),
+          el("small", {}, [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · "))),
+        el("div", { class: "s-text" }, title, desc, gone),
         el("div", { class: "s-place" }, el("span", { class: "s-small" }, "Category"), place),
-        el("label", { class: "show" }, el("span", { class: "switch" }, show, el("span")), d.show ? "Shown" : "Hidden"));
-      show.addEventListener("change", () => {
-        d.show = show.checked; row.classList.toggle("off", !d.show); row.lastChild.lastChild.textContent = d.show ? "Shown" : "Hidden";
-      });
+        el("label", { class: "show" }, el("span", { class: "switch" }, show, el("span")), showLbl),
+        del);
+      const sync = () => {
+        row.classList.toggle("off", !d.show); row.classList.toggle("del", d.del); showLbl.textContent = d.show ? "Shown" : "Hidden";
+        del.textContent = d.del ? "Undo" : "Delete";
+        for (const f of [order, title, desc, place, show]) f.disabled = d.del;
+      };
+      show.addEventListener("change", () => { d.show = show.checked; sync(); });
+      del.addEventListener("click", () => { d.del = !d.del; sync(); });
+      sync();
       body.append(row);
     }
     // After the videos: the short line under each payload's name on Home.
@@ -444,7 +446,9 @@
     try {
       // Renumber each category 1, 2, 3... by the numbers typed in. On a tie, a video whose number was just changed goes first.
       const groups = {};
-      for (const d of draft.videos) (groups[d.place] ||= []).push(d);
+      for (const d of draft.videos) if (!d.del) (groups[d.place] ||= []).push(d);
+      const removed = draft.videos.filter((d) => d.del);
+      if (removed.length && !confirm(`Delete ${removed.length === 1 ? `"${removed[0].v.title}"` : `${removed.length} videos`} from this iPad? This cannot be undone.`)) return;
       const out = [];
       for (const list of Object.values(groups)) {
         list.map((d, i) => ({ d, i, n: Number.isFinite(d.order) ? d.order : Infinity, moved: d.order !== d.startOrder || placeKey(d.v) !== d.place }))
@@ -460,6 +464,7 @@
       const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
       for (const rec of out) tx.objectStore("meta").put(rec);
       await done(tx);
+      for (const d of removed) await deleteVideo(d.v.id);
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
@@ -470,6 +475,16 @@
     } catch (err) {
       alert(`Could not save: ${err && err.message ? err.message : err}`);
     } finally { btn.disabled = false; }
+  }
+  // Space used, shown at the bottom of Settings.
+  async function showStorage() {
+    const info = $("#storageInfo"); info.textContent = "";
+    if (!(navigator.storage && navigator.storage.estimate)) return;
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+    const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    const total = videos.reduce((t, v) => t + (v.size || 0), 0);
+    info.textContent = `${videos.length} video${videos.length === 1 ? "" : "s"} (${fmtSize(total)}). Using ${fmtSize(usage)} of about ${fmtSize(quota)} available to this app.` +
+      (persisted ? " Storage is marked persistent." : "");
   }
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsSave").addEventListener("click", saveSettings);
