@@ -30,6 +30,8 @@
   .admin { display: flex; gap: 10px; }
   .admin button { background: var(--panel); border: 1px solid var(--panel-2); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
   .admin button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
+  .admin button.icon { display: grid; place-items: center; padding: 8px 12px; }
+  .admin button.icon svg { width: 24px; height: 24px; display: block; }
   body.locked .admin { display: none; }
 
   main { flex: 1; overflow-y: auto; padding: 12px 28px 24px; -webkit-overflow-scrolling: touch; }
@@ -51,6 +53,10 @@
   .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--panel-2); }
   .card .label { padding: 14px 18px 18px; font-size: 22px; font-weight: 600; }
   .card .sub { padding: 0 18px 16px; margin-top: -10px; color: var(--muted); font-size: 16px; }
+  /* Short description: under the title, above the video count (or the clip's length). Two lines at most. */
+  .card .desc { padding: 0 18px 14px; margin-top: -10px; color: var(--text); opacity: .78; font-size: 16px; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .desc + .sub, .card .desc + .dur { margin-top: -6px; }
 
   .list { display: flex; flex-direction: column; gap: 14px; max-width: 900px; }
   .row { display: flex; align-items: center; gap: 18px; background: var(--panel); border: none; border-radius: var(--radius);
@@ -86,6 +92,8 @@
   nav#crumbs .cats .lbl { color: var(--muted); font-size: 15px; margin-right: -6px; flex: none; opacity: .8; }
   nav#crumbs button.chip { flex: none; background: none; border: none; outline: none; color: var(--muted); font-weight: 600; font-size: 18px; padding: 10px 6px; border-radius: 10px; }
   nav#crumbs button.chip.on { background: none; color: var(--accent); }
+  /* Light gray solid line between the Home and section buttons: four lines for five buttons. */
+  nav#crumbs .menu .bar { flex: none; width: 2px; height: 26px; border-radius: 1px; background: #cbd5e1; opacity: .7; }
   /* Home: one sideways row. Each section is a group with its name above its squares, and a thin divider between groups. */
   .home-row { align-items: flex-start; }
   .home-row .group { flex: none; display: flex; flex-direction: column; }
@@ -126,6 +134,42 @@
   .mrow .meta small { color: var(--muted); display: block; }
   .mrow button { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 8px 12px; }
   .storage { color: var(--muted); font-size: 15px; margin-top: 14px; }
+  .mrow .tag { color: var(--muted); border: 1px solid var(--panel-2); border-radius: 6px; padding: 1px 6px; font-size: 13px; margin-left: 6px; }
+
+  /* Settings: every video on this iPad, with its place, title, description, order and show/hide. */
+  #settingsDlg { width: min(1000px, 96vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
+  #settingsDlg[open] { display: flex; }
+  #settingsDlg .s-head { padding: 22px 26px 6px; }
+  #settingsDlg .s-head h3 { margin: 0 0 4px; }
+  #settingsDlg .s-head p { margin: 0; color: var(--muted); font-size: 15px; }
+  #settingsDlg .s-body { flex: 1; overflow-y: auto; padding: 4px 26px 10px; -webkit-overflow-scrolling: touch; }
+  #settingsDlg .actions { margin: 0; padding: 14px 26px 20px; border-top: 1px solid var(--panel-2); }
+  #settingsDlg h4 { margin: 22px 0 8px; font-size: 17px; color: var(--accent); font-weight: 600; }
+  #settingsDlg input[type=text], #settingsDlg input[type=number], #settingsDlg select {
+    width: 100%; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); }
+  #settingsDlg input[type=number] { text-align: center; padding: 10px 4px; }
+  .srow { display: grid; grid-template-columns: 64px 112px minmax(0, 1fr) minmax(200px, 270px) 76px; gap: 12px; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--panel-2); }
+  .srow .s-thumb { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; display: grid; place-items: center; color: var(--muted); }
+  .srow .s-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .srow .s-small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; display: block; }
+  .srow.off .s-thumb, .srow.off .s-text { opacity: .45; }
+  .srow .show { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  /* On/off switch for Show. */
+  .switch { position: relative; width: 52px; height: 32px; flex: none; }
+  .switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--panel-2); transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input:checked + span { background: #22c55e; }
+  .switch input:checked + span::after { transform: translateX(20px); }
+  .prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
+  .prow b { font-size: 17px; }
+  @media (max-width: 900px) {
+    .srow { grid-template-columns: 64px 96px minmax(0, 1fr) 76px; }
+    .srow .s-thumb { width: 96px; }
+    .srow .s-place { grid-column: 3 / 4; }
+    .prow { grid-template-columns: 150px minmax(0, 1fr); }
+  }
 </style>
 </head>
 <body>
@@ -135,6 +179,12 @@
       <button id="manageBtn" type="button">Manage</button>
       <button id="uploadBtn" class="primary" type="button">Upload</button>
       <button id="lockBtn" type="button" title="Hide admin buttons. Hold the title for 3 seconds to show them again.">Lock</button>
+      <button id="settingsBtn" class="icon" type="button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -167,6 +217,18 @@
     <div id="manageList"></div>
     <div class="storage" id="storageInfo"></div>
     <div class="actions"><button type="button" data-close>Close</button></div>
+  </dialog>
+
+  <dialog id="settingsDlg">
+    <div class="s-head">
+      <h3>Settings</h3>
+      <p>Changes apply to this iPad only. Nothing changes until you tap Save.</p>
+    </div>
+    <div class="s-body" id="settingsBody"></div>
+    <div class="actions">
+      <button type="button" id="settingsCancel">Cancel</button>
+      <button type="button" id="settingsSave" class="primary">Save</button>
+    </div>
   </dialog>
 
   <script src="config.js"></script>

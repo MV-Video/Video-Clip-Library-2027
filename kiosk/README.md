@@ -34,9 +34,22 @@ To try it on a computer first: in this folder run `python3 -m http.server 8000` 
 
 Tips: one-minute H.264 MP4s at 1080p are usually 50–150 MB. Keep at least a few GB free on the iPad. Removing the Home Screen icon deletes the stored videos.
 
+## Settings (gear button)
+
+The gear button, to the right of **Lock**, opens Settings. It lists every video on this iPad, grouped by payload and category. For each video you can:
+
+- change its **category** (it can move to another payload too),
+- **rename** its title and give it a short **description** (shown under the title on the clip's card),
+- set its **order** number within its category (1 plays/shows first; a tie goes to the one you just renumbered),
+- switch **Show** off to hide it. A hidden video does not appear, count or play anywhere. Manage still lists it, marked Hidden.
+
+The top of Settings also holds the short **description** under each payload's name on Home (defaults come from `config.js`).
+
+Nothing changes until you tap **Save**; **Cancel** throws the edits away. Settings are saved on that iPad only, like the videos themselves.
+
 ## Kiosk mode
 
-- **Lock** hides Upload, Manage and Lock. To show them again, press and hold the title for 3 seconds.
+- **Lock** hides Upload, Manage, Lock and Settings. To show them again, press and hold the title for 3 seconds.
 - The app returns to Home after 2 minutes with no touches (not while a video is playing).
 
 ## Guided Access (keeps visitors inside the kiosk)
