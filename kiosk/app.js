@@ -150,7 +150,9 @@
     view.append(row);
   }
 
-  // Bottom menu: Home goes back to the start of the row; a section button slides the row to that section.
+  // Bottom menu: one button per section (no Home button); each slides the row to that section.
+  // The first section is lit at the start of the row.
+  const firstSection = () => (homeSections()[0] || {}).id;
   function jumpTo(sectionId) {
     closePlayer();
     if (state.payloadId) go({});
@@ -158,7 +160,7 @@
     const g = sectionId && document.getElementById(`sec-${sectionId}`);
     jumping = Date.now();
     if (row) row.scrollTo({ left: g ? g.offsetLeft - row.offsetLeft - 28 : 0, behavior: "smooth" });
-    markSection(sectionId || "home");
+    markSection(sectionId || firstSection());
   }
   function markSection(id) {
     document.querySelectorAll("#crumbs .menu .chip").forEach((b) => {
@@ -170,9 +172,8 @@
   let jumping = 0;
   function spySection(e) {
     if (state.payloadId || Date.now() - jumping < 1000) return;
-    const row = e.currentTarget; let cur = "home";
+    const row = e.currentTarget; let cur = firstSection();
     for (const g of row.querySelectorAll(".group")) if (g.offsetLeft - row.offsetLeft - row.scrollLeft < row.clientWidth / 3) cur = g.id.slice(4);
-    if (row.scrollLeft < 20) cur = "home";
     markSection(cur);
   }
 
@@ -274,10 +275,12 @@
   function renderCrumbs(nav, p, c, v) {
     nav.replaceChildren();
     const menu = el("div", { class: "menu" });
-    const btn = (id, label) => el("button", { class: "chip", type: "button", "data-sec": id, onclick: () => jumpTo(id === "home" ? null : id) }, label);
-    menu.append(btn("home", "Home"));
+    const btn = (id, label) => el("button", { class: "chip", type: "button", "data-sec": id, onclick: () => jumpTo(id) }, label);
     // A light gray line between every pair of buttons.
-    for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) menu.append(el("span", { class: "bar", "aria-hidden": "true" }), btn(s.id, s.name));
+    for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) {
+      if (menu.childElementCount) menu.append(el("span", { class: "bar", "aria-hidden": "true" }));
+      menu.append(btn(s.id, s.name));
+    }
     nav.append(menu);
     if (p) {
       const parts = [[p.name, () => (p.direct ? go({}) : go({ payloadId: p.id }))]];
@@ -301,7 +304,7 @@
       if (!p.direct) nav.append(cats);
       markSection(p.section || "more");
     } else {
-      markSection("home");
+      markSection(firstSection());
     }
   }
 
