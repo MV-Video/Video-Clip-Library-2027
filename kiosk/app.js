@@ -143,16 +143,22 @@
           }
           continue;
         }
-        const vs = vidsFor(p.id), n = vs.length;
-        cards.append(objCard(++num, vs.map((v) => v.thumb), p.name, payloadDesc(p),
-          n === 1 ? "1 video" : `${n} videos`, () => openPayload(p)));
+        // Every other payload is one video object, the same as a Platform Overview slot: with a video, tapping plays it;
+        // empty, tapping opens a new video entry for it (unlocked only).
+        const v = vidsFor(p.id)[0];
+        cards.append(v
+          ? objCard(++num, [v.thumb], v.title, v.description || payloadDesc(p), fmtDur(v.duration) || "\u00a0", () => play(v))
+          : objCard(++num, [], p.name, payloadDesc(p), "0 videos", () => openEntry(null, p.id, p.categories[0].id, 1), true));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
       row.append(el("section", { class: "group", id: `sec-${s.id}` }, el("h2", { class: "section-h" }, s.name), cards));
     }
-    row.addEventListener("scroll", spySection, { passive: true });
+    row.addEventListener("scroll", (e) => { homeX = row.scrollLeft; spySection(e); }, { passive: true });
     view.append(row);
+    // Coming back from a video or a video entry, Home opens on the same group it showed before, not the start.
+    if (homeX) { row.scrollLeft = homeX; jumping = Date.now(); markSectionAt(row); }
   }
+  let homeX = 0;
 
   // The gray picture every object shows until it has a video: a square in a circle, with a + in the square when
   // a video can be added (unlocked), and the object's number under it. All the same plain mid-tone gray.
@@ -205,7 +211,10 @@
   let jumping = 0;
   function spySection(e) {
     if (state.payloadId || Date.now() - jumping < 1000) return;
-    const row = e.currentTarget; let cur = firstSection();
+    markSectionAt(e.currentTarget);
+  }
+  function markSectionAt(row) {
+    let cur = firstSection();
     for (const g of row.querySelectorAll(".group")) if (g.offsetLeft - row.offsetLeft - row.scrollLeft < row.clientWidth / 3) cur = g.id.slice(4);
     markSection(cur);
   }
@@ -317,7 +326,8 @@
     nav.append(menu);
     // Inside a payload, a category or a video, the bar still shows only the sections, with the payload's section lit.
     // The Back button on screen (and Close on the player) steps back up.
-    markSection(p ? p.section || "more" : firstSection());
+    const row = !p && $("#view .home-row");
+    if (row) markSectionAt(row); else markSection(p ? p.section || "more" : firstSection());
   }
 
   /* ---------- Playback ---------- */
@@ -490,22 +500,40 @@
   // Nothing is stored until Save. Back and Cancel throw the edit away. The record written is the same shape Settings
   // writes, so nothing about how videos are stored on the iPad changes.
   let entry = null;
-  function allPlaces() {
-    const out = [];
-    for (const p of CFG.payloads) for (const c of p.categories) out.push([`${p.id}|${c.id}`, p.direct ? p.name : `${p.name} › ${c.name}`]);
-    return out;
+  // Category in the entry is one of Home's sections (S&R, Medical, Kinetic, Platform Overview), and Order is which
+  // object in that section the video sits in: 1 is the first object of the section, 2 the next, and so on.
+  // A section with one "inline" payload (Platform Overview) keeps its videos in order inside that payload;
+  // every other section has one object per payload, each holding one video.
+  const secPayloads = (secId) => CFG.payloads.filter((p) => (p.section || "more") === secId);
+  const inlineOf = (secId) => { const ps = secPayloads(secId); return ps.length === 1 && ps[0].inline ? ps[0] : null; };
+  const secCount = (secId) => { const ip = inlineOf(secId); return ip ? Math.max(MIN_SLOTS, vidsFor(ip.id).length) : secPayloads(secId).length; };
+  function placeOf(v, pid, slot) {
+    const p = payload(v ? v.payloadId : pid), sec = (p && p.section) || "more";
+    if (p && p.inline) {
+      const sibs = videos.filter((x) => x.payloadId === p.id).sort(byPlace);
+      return { section: sec, order: v ? (sibs.indexOf(v) + 1 || sibs.length + 1) : (slot || sibs.length + 1) };
+    }
+    return { section: sec, order: secPayloads(sec).indexOf(p) + 1 || 1 };
   }
   function openEntry(v, pid, cid, slot) {
     if (document.body.classList.contains("locked")) return;
-    const place = v ? placeKey(v) : `${pid}|${cid || (payload(pid) && payload(pid).categories[0].id)}`;
-    const sibs = videos.filter((x) => placeKey(x) === place).sort(byPlace);
+    const { section, order } = placeOf(v, pid, slot);
     entry = v
-      ? { v, file: null, title: v.title, description: v.description || "", place, order: sibs.indexOf(v) + 1, show: !v.hidden, del: false,
+      ? { v, file: null, title: v.title, description: v.description || "", section, order, show: !v.hidden, del: false,
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }
-      : { v: null, file: null, title: "", description: "", place, order: sibs.length + 1, show: true, del: false,
-          thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: slot || sibs.length + 1 };
+      : { v: null, file: null, title: "", description: "", section, order, show: true, del: false,
+          thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: homeNumber(pid, slot) };
     renderEntry();
     $("#entryDlg").showModal();
+  }
+  // The object's number on Home (1-12), for the heading of a new entry.
+  function homeNumber(pid, slot) {
+    let n = 0;
+    for (const s of homeSections()) for (const p of s.payloads) {
+      if (p.inline) { const k = Math.max(MIN_SLOTS, vidsFor(p.id).length); if (p.id === pid) return n + (slot || 1); n += k; }
+      else { n++; if (p.id === pid) return n; }
+    }
+    return slot || 1;
   }
   function renderEntry() {
     const d = entry, body = $("#entryBody");
@@ -514,12 +542,12 @@
     const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
     title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
     const place = el("select", {});
-    const places = allPlaces(), opts = places.some(([k]) => k === d.place) ? places : [[d.place, "(not in config)"], ...places];
-    place.replaceChildren(...opts.map(([k, label]) => el("option", { value: k }, label)));
-    place.value = d.place; place.addEventListener("change", () => { d.place = place.value; });
+    place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.name)));
+    place.value = d.section;
+    place.addEventListener("change", () => { d.section = place.value; order.max = secCount(d.section) + (inlineOf(d.section) ? 1 : 0); });
     const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)" });
     desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
-    const order = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric" });
+    const order = el("input", { type: "number", min: "1", max: String(secCount(d.section) + (inlineOf(d.section) ? 1 : 0)), step: "1", inputmode: "numeric" });
     order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
     const show = el("input", { type: "checkbox", "aria-label": "Show this video" }); show.checked = d.show;
     const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
@@ -586,6 +614,19 @@
       gone, note);
     sync();
   }
+  // Which payload and category a saved entry goes to, from the Category (section) and Order chosen.
+  function entryTarget(d) {
+    const ip = inlineOf(d.section);
+    if (ip) return { payloadId: ip.id, categoryId: d.v && d.v.payloadId === ip.id ? d.v.categoryId : ip.categories[0].id, pos: d.order };
+    const ps = secPayloads(d.section);
+    if (!ps.length) return { error: "That category has no video objects." };
+    const n = Math.min(Math.max(Number.isFinite(d.order) ? d.order : 1, 1), ps.length), tp = ps[n - 1];
+    const sameObj = d.v && d.v.payloadId === tp.id;
+    const other = vidsFor(tp.id).find((x) => !d.v || x.id !== d.v.id);
+    const name = homeSections().find((x) => x.id === d.section).name;
+    if (other && !sameObj && !d.v) return { error: `Object ${n} in ${name} already has a video ("${other.title}"). Pick another Order, or delete that video first.` };
+    return { payloadId: tp.id, categoryId: sameObj ? d.v.categoryId : tp.categories[0].id, pos: 1, swap: other && !sameObj ? other : null };
+  }
   // Put one record at a place and position; the other videos there are renumbered 1, 2, 3...
   function placeRecord(rec, place, pos, leaving) {
     const sibs = videos.filter((x) => x.id !== rec.id && placeKey(x) === place).sort(byPlace);
@@ -607,7 +648,10 @@
         if (!confirm(`Delete "${d.v.title}" from this iPad? This cannot be undone.`)) return;
         await deleteVideo(d.v.id);
       } else {
-        const [payloadId, categoryId] = d.place.split("|");
+        const target = entryTarget(d);
+        if (target.error) { note.textContent = target.error; return; }
+        const { payloadId, categoryId, pos, swap } = target;
+        const place = `${payloadId}|${categoryId}`;
         const base = d.v || {
           id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
           type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration, added: Date.now() };
@@ -616,7 +660,9 @@
                       thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
         const text = d.description.trim();
         if (text) rec.description = text; else delete rec.description;
-        const recs = placeRecord(rec, d.place, d.order, d.v && placeKey(d.v));
+        const recs = placeRecord(rec, place, pos, d.v && placeKey(d.v));
+        // Moving a video onto an object that already has one: that video takes this one's old object.
+        if (swap) recs.push({ ...swap, payloadId: d.v.payloadId, categoryId: d.v.categoryId, order: d.v.order });
         const mine = recs.find((x) => x.id === rec.id);
         if (!d.v) { note.textContent = "Saving video…"; await putVideo(mine, d.file); }
         const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
