@@ -74,7 +74,7 @@
     const p = payload(state.payloadId), c = category(p, state.categoryId);
     if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
     // Home and a category's clips are one sideways row: those screens never move up or down.
-    view.classList.toggle("sideways", !p || !!c);
+    view.classList.toggle("sideways", !p || !!c || !!p.direct);
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
@@ -149,9 +149,9 @@
 
   function renderPayload(view, p) {
     if (p.direct) {
+      // Only reached while a direct payload has no video yet: show its empty slots.
       view.append(el("h2", {}, p.name));
-      view.append(el("div", { class: "empty" }, "No video here yet.",
-        document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add an MP4 clip for this payload.")));
+      view.append(clipRow(p, p.categories[0], []));
       return;
     }
     view.append(el("h2", {}, `${p.name}: choose a category`));
@@ -190,12 +190,12 @@
 
   function renderCategory(view, p, c) {
     view.append(el("h2", {}, `${p.name} · ${c.name}`));
-    const vs = vidsFor(p.id, c.id);
-    if (!vs.length) {
-      view.append(el("div", { class: "empty" }, "No videos here yet.",
-        document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add MP4 clips to this category.")));
-      return;
-    }
+    view.append(clipRow(p, c, vidsFor(p.id, c.id)));
+  }
+
+  // Every category shows at least this many places: its videos first, then empty slots until there are three.
+  const MIN_SLOTS = 3;
+  function clipRow(p, c, vs) {
     // Clips run off the right edge in one sideways-scrolling row of thumbnail cards.
     const strip = el("div", { class: "strip clips" });
     for (const v of vs) {
@@ -205,7 +205,17 @@
         v.description ? el("div", { class: "desc" }, v.description) : null,
         el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
     }
-    view.append(strip);
+    // Empty slots never play. Unlocked, tapping one opens Upload for this category; locked, they do nothing.
+    const locked = document.body.classList.contains("locked");
+    for (let i = vs.length; i < MIN_SLOTS; i++) {
+      const kids = [el("span", { class: "ph16" }, locked ? "" : "+"),
+        el("div", { class: "label" }, `Video ${i + 1}`),
+        el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to upload")];
+      strip.append(locked
+        ? el("div", { class: "card clip slot", "aria-disabled": "true" }, ...kids)
+        : el("button", { class: "card clip slot", type: "button", onclick: () => openUpload(p.id, c && c.id) }, ...kids));
+    }
+    return strip;
   }
 
   function renderCrumbs(nav, p, c, v) {
@@ -280,14 +290,14 @@
   $("#video").addEventListener("ended", () => setTimeout(closePlayer, 1500));
 
   /* ---------- Upload ---------- */
-  function fillSelects() {
+  function fillSelects(pid = state.payloadId, cid = state.categoryId) {
     const ps = $("#upPayload"), cs = $("#upCategory");
     ps.replaceChildren(...CFG.payloads.map((p) => el("option", { value: p.id }, p.name)));
-    if (state.payloadId) ps.value = state.payloadId;
+    if (pid) ps.value = pid;
     const fillCats = () => {
       const p = payload(ps.value);
       cs.replaceChildren(...p.categories.map((c) => el("option", { value: c.id }, c.name)));
-      if (p.id === state.payloadId && state.categoryId) cs.value = state.categoryId;
+      if (p.id === pid && cid) cs.value = cid;
     };
     ps.onchange = fillCats; fillCats();
   }
@@ -349,7 +359,8 @@
     $("#upTitle").value = "";
     render();
   });
-  $("#uploadBtn").addEventListener("click", () => { fillSelects(); $("#status").textContent = ""; $("#uploadDlg").showModal(); });
+  function openUpload(pid, cid) { fillSelects(pid, cid); $("#status").textContent = ""; $("#uploadDlg").showModal(); }
+  $("#uploadBtn").addEventListener("click", () => openUpload());
 
   /* ---------- Manage ---------- */
   async function renderManage() {

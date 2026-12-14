@@ -52,6 +52,11 @@
   .card .ph16 { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--panel-2); font-size: 44px; color: var(--muted); }
   .card .dur { color: var(--muted); font-size: 16px; padding: 0 18px 16px; margin-top: -10px; }
   .card.clip .label { font-size: 20px; }
+  /* Empty slot: a dashed placeholder the same size as a clip card. It never plays. */
+  .card.slot { background: transparent; border: 2px dashed var(--panel-2); }
+  .card.slot .ph16 { background: rgba(51,65,85,.35); font-size: 52px; font-weight: 300; }
+  .card.slot .label { color: var(--muted); }
+  div.card.slot:active { transform: none; }
   .card { background: var(--panel); border: none; border-radius: var(--radius); padding: 0; overflow: hidden;
     text-align: left; display: flex; flex-direction: column; transition: transform .12s; }
   .card:active { transform: scale(.97); }
