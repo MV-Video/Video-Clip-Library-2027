@@ -303,6 +303,29 @@
   }
 
   // Read duration and grab a thumbnail frame. Never blocks the upload if it fails.
+  // Thumbnails are stored with each video's record on this iPad as 640x360 JPEG data (sharp on the iPad's screen).
+  const TW = 640, TH = 360;
+  // Draw a picture or video frame into a 16:9 thumbnail. fit "contain" keeps the whole frame (black bars if needed);
+  // "cover" fills the box and trims the edges, which suits photos.
+  function toThumb(src, sw, sh, fit) {
+    const c = document.createElement("canvas"); c.width = TW; c.height = TH;
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, TW, TH);
+    const r = (fit === "cover" ? Math.max : Math.min)(TW / sw, TH / sh) || 1;
+    const w = sw * r, h = sh * r;
+    ctx.drawImage(src, (TW - w) / 2, (TH - h) / 2, w, h);
+    return c.toDataURL("image/jpeg", 0.8);
+  }
+  // A picture from the Photo Library (or Files) made into a thumbnail.
+  function imageThumb(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { try { resolve(toThumb(img, img.naturalWidth, img.naturalHeight, "cover")); } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); } };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That picture could not be opened.")); };
+      img.src = url;
+    });
+  }
+
+  // Read duration and grab the video's first frame as its thumbnail. Never blocks the upload if it fails.
   function probe(file) {
     return new Promise((resolve) => {
       const url = URL.createObjectURL(file);
@@ -311,17 +334,11 @@
       let duration = 0;
       const finish = (thumb) => { URL.revokeObjectURL(url); resolve({ duration, thumb }); };
       const timer = setTimeout(() => finish(null), 8000);
-      v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = Math.min(1, duration / 2); };
+      // Seek a hair past 0 so the browser decodes and shows the very first frame.
+      v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = Math.min(0.01, duration / 2); };
       v.onseeked = () => {
         clearTimeout(timer);
-        try {
-          const c = document.createElement("canvas"); c.width = 320; c.height = 180;
-          const ctx = c.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 320, 180);
-          const r = Math.min(320 / v.videoWidth, 180 / v.videoHeight) || 1;
-          const w = v.videoWidth * r, h = v.videoHeight * r;
-          ctx.drawImage(v, (320 - w) / 2, (180 - h) / 2, w, h);
-          finish(c.toDataURL("image/jpeg", 0.7));
-        } catch { finish(null); }
+        try { finish(toThumb(v, v.videoWidth, v.videoHeight, "contain")); } catch { finish(null); }
       };
       v.onerror = () => { clearTimeout(timer); finish(null); };
     });
@@ -345,7 +362,7 @@
           id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
           payloadId: pid, categoryId: cid,
           title: (files.length === 1 && customTitle) || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
-          type: f.type || "video/mp4", size: f.size, duration, thumb, added: Date.now(), order: ++nextOrder
+          type: f.type || "video/mp4", size: f.size, duration, thumb, firstFrame: !!thumb, added: Date.now(), order: ++nextOrder
         };
         await putVideo(meta, f);
         ok++;
@@ -379,7 +396,8 @@
     const seen = {};
     draft = {
       videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
-        return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false }; }),
+        return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false,
+          thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }; }),
       desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
     };
     renderSettings(); showStorage();
@@ -414,9 +432,35 @@
       const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
       const gone = el("div", { class: "s-gone" }, "Deleted from this iPad when you tap Save.");
       const del = el("button", { type: "button", class: "s-del" }, "Delete");
+      // Thumbnail: Change picks a picture (the iPad offers the Photo Library); First frame goes back to the video's own.
+      const pic = el("span", { class: "s-thumb" });
+      const picFile = el("input", { type: "file", accept: "image/*", hidden: "" });
+      const changePic = el("button", { type: "button", class: "s-mini" }, "Change");
+      const resetPic = el("button", { type: "button", class: "s-mini" }, "First frame");
+      const picNote = el("small", { class: "s-note" });
+      const showPic = () => {
+        pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : "▶");
+        // Offered for a picked picture, and for older videos whose thumbnail was taken a second into the clip.
+        resetPic.hidden = d.firstFrame;
+      };
+      changePic.addEventListener("click", () => picFile.click());
+      picFile.addEventListener("change", async () => {
+        const f = picFile.files[0]; picFile.value = ""; if (!f) return;
+        picNote.textContent = "";
+        try { d.thumb = await imageThumb(f); d.customThumb = true; d.firstFrame = false; showPic(); }
+        catch (e) { picNote.textContent = e.message || "That picture could not be used."; }
+      });
+      resetPic.addEventListener("click", async () => {
+        picNote.textContent = "";
+        const blob = await getBlob(d.v.id);
+        const t = blob ? (await probe(blob)).thumb : null;
+        if (!t) { picNote.textContent = "Could not read the video's first frame."; return; }
+        d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
+      });
+      showPic();
       const row = el("div", { class: "srow" + (d.show ? "" : " off") + (d.del ? " del" : "") },
         el("div", {}, el("span", { class: "s-small" }, "Order"), order),
-        el("div", { class: "s-pic" }, d.v.thumb ? el("img", { class: "s-thumb", src: d.v.thumb, alt: "" }) : el("span", { class: "s-thumb" }, "▶"),
+        el("div", { class: "s-pic" }, pic, el("div", { class: "s-picbtns" }, changePic, resetPic), picFile, picNote,
           el("small", {}, [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · "))),
         el("div", { class: "s-text" }, title, desc, gone),
         el("div", { class: "s-place" }, el("span", { class: "s-small" }, "Category"), place),
@@ -425,7 +469,7 @@
       const sync = () => {
         row.classList.toggle("off", !d.show); row.classList.toggle("del", d.del); showLbl.textContent = d.show ? "Shown" : "Hidden";
         del.textContent = d.del ? "Undo" : "Delete";
-        for (const f of [order, title, desc, place, show]) f.disabled = d.del;
+        for (const f of [order, title, desc, place, show, changePic, resetPic]) f.disabled = d.del;
       };
       show.addEventListener("change", () => { d.show = show.checked; sync(); });
       del.addEventListener("click", () => { d.del = !d.del; sync(); });
@@ -455,7 +499,8 @@
           .sort((a, b) => ((a.n - b.n) || 0) || (b.moved - a.moved) || (a.i - b.i))
           .forEach(({ d }, i) => {
             const [payloadId, categoryId] = d.place.split("|");
-            const rec = { ...d.v, payloadId, categoryId, title: d.title.trim() || d.v.title, order: i + 1, hidden: !d.show };
+            const rec = { ...d.v, payloadId, categoryId, title: d.title.trim() || d.v.title, order: i + 1, hidden: !d.show,
+                          thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
             const text = d.description.trim();
             if (text) rec.description = text; else delete rec.description;
             out.push(rec);
