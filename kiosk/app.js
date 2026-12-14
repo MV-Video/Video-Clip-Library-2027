@@ -136,7 +136,8 @@
         // More than one video: the payload image sits in front of up to two of its clips, stepped like a pile of cards.
         const vs = vidsFor(p.id);
         cards.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
-          vs.length > 1 ? stack([p.image, ...vs.map((v) => v.thumb)]) : el("img", { src: p.image, alt: "" }),
+          vs.length > 1 ? stack([p.image, ...vs.map((v) => v.thumb)])
+            : p.image ? el("img", { src: p.image, alt: "" }) : el("span", { class: "ph43", "aria-hidden": "true" }),
           el("div", { class: "label" }, p.name),
           // Description and count belong to the card as a whole, so they show once, under the front picture only.
           payloadDesc(p) ? el("div", { class: "desc" }, payloadDesc(p)) : null,
