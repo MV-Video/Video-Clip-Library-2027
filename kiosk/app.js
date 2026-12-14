@@ -731,7 +731,7 @@
     const body = $("#settingsBody"); body.replaceChildren();
     // First: the categories. Their names are the choices in every video's Category list, the bottom bar and Home.
     body.append(el("h4", {}, "Categories"),
-      el("p", { class: "s-hint" }, "These names appear in the bottom bar, on Home, and in every video's Category list. Leave a box empty to go back to the original name."));
+      el("p", { class: "s-hint" }, "These names appear in the bottom bar, above each group of videos, and in every video's Category list. Leave a box empty to go back to the original name."));
     for (const sec of CFG.sections || []) {
       const inp = el("input", { type: "text", maxlength: "40", placeholder: sec.baseName, "aria-label": `Category ${sec.baseName} name` });
       inp.value = draft.secs[sec.id]; inp.addEventListener("input", () => { draft.secs[sec.id] = inp.value; });
