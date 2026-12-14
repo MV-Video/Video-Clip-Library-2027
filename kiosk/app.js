@@ -82,8 +82,10 @@
       const cards = el("div", { class: "group-cards" });
       for (const p of s.payloads) {
         const n = vidsFor(p.id).length;
+        // More than one video: the payload image sits in front of up to two of its clips, stepped like a pile of cards.
+        const vs = vidsFor(p.id);
         cards.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
-          el("img", { src: p.image, alt: "" }),
+          vs.length > 1 ? stack([p.image, ...vs.map((v) => v.thumb)]) : el("img", { src: p.image, alt: "" }),
           el("div", { class: "label" }, p.name),
           el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
       }
@@ -140,11 +142,31 @@
     view.append(el("h2", {}, `${p.name}: choose a category`));
     const list = el("div", { class: "list" });
     for (const c of p.categories) {
-      const n = vidsFor(p.id, c.id).length;
+      const vs = vidsFor(p.id, c.id), n = vs.length;
+      // One clip shows its thumbnail; more than one shows up to three thumbnails stepped like a pile of cards.
+      const pic = n > 1 ? stack(vs.map((v) => v.thumb), "small")
+                : n === 1 ? (vs[0].thumb ? el("img", { class: "thumb", src: vs[0].thumb, alt: "" }) : el("span", { class: "ph" }, "▶"))
+                : null;
       list.append(el("button", { class: "row", type: "button", onclick: () => go({ payloadId: p.id, categoryId: c.id }) },
-        c.name, el("span", { class: "count" }, n === 1 ? "1 video" : `${n} videos`), el("span", { class: "chev" }, "›")));
+        pic, c.name, el("span", { class: "count" }, n === 1 ? "1 video" : `${n} videos`), el("span", { class: "chev" }, "›")));
     }
     view.append(list);
+  }
+
+  // Up to three pictures piled up, each one stepped slightly right and down from the one behind it.
+  // srcs[0] is the front picture. Never more than three, however many videos there are.
+  const STACK_MAX = 3;
+  function stack(srcs, size) {
+    const pics = srcs.slice(0, STACK_MAX), n = pics.length;
+    const box = el("span", { class: size ? `stack ${size}` : "stack", "aria-hidden": "true" });
+    box.style.setProperty("--n", n);
+    // Back to front, so the first picture is drawn last and sits on top.
+    for (let i = n - 1; i >= 0; i--) {
+      const layer = pics[i] ? el("img", { src: pics[i], alt: "" }) : el("span", { class: "blank" }, "▶");
+      layer.style.setProperty("--i", n - 1 - i);
+      box.append(layer);
+    }
+    return box;
   }
 
   function renderCategory(view, p, c) {
