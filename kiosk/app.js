@@ -203,10 +203,9 @@
     video.src = currentUrl;
     $("#vtitle").textContent = v.title;
     $("#player").classList.add("open");
+    // The player takes the screen above the bottom bar, so the bar stays visible and visitors can always get back.
+    document.body.classList.add("playing");
     renderCrumbs($("#crumbs"), payload(v.payloadId), category(payload(v.payloadId), v.categoryId), v);
-    // Breadcrumbs stay visible over the player so visitors can always get back.
-    $("#player").append($("#crumbs"));
-    $("#crumbs").classList.add("crumbs-overlay");
     try { await video.play(); } catch { /* user can press play */ }
   }
   function closePlayer() {
@@ -215,11 +214,18 @@
     video.pause(); video.removeAttribute("src"); video.load();
     if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
     $("#player").classList.remove("open");
-    $("#crumbs").classList.remove("crumbs-overlay");
-    document.body.insertBefore($("#crumbs"), $("#player"));
+    document.body.classList.remove("playing");
     render();
   }
   $("#closePlayer").addEventListener("click", closePlayer);
+  // Full screen would hide the bottom bar, so if someone taps the video's full-screen button, come straight back out.
+  $("#video").addEventListener("webkitbeginfullscreen", () => {
+    const v = $("#video"); setTimeout(() => { try { v.webkitExitFullscreen(); } catch { /* ignore */ } }, 0);
+  });
+  document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+  document.addEventListener("webkitfullscreenchange", () => {
+    if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+  });
   $("#video").addEventListener("ended", () => setTimeout(closePlayer, 1500));
 
   /* ---------- Upload ---------- */
