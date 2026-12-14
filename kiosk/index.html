@@ -25,7 +25,12 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   button { font: inherit; color: inherit; cursor: pointer; }
 
-  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px 8px; gap: 16px; }
+  /* The header sits on a slightly lighter band with a thin gray line under it, above the videos.
+     It only marks the top strip visually: moving or resizing the window is done by iPadOS, not by this page. */
+  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px 14px; gap: 16px;
+    background: #131d33; border-bottom: 1px solid #475569;
+    margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
+    padding-top: calc(20px + env(safe-area-inset-top)); }
   /* Starts about 100px in from the left edge so iPadOS window controls (the three "stop light" buttons
      at the top left in windowed or Stage Manager mode) never sit on top of the logo. */
   .brand { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: 72px; }
@@ -142,7 +147,13 @@
   dialog .actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
   dialog .actions button { border-radius: 12px; padding: 12px 20px; font-size: 18px; border: 1px solid var(--panel-2); background: var(--panel-2); }
   dialog .actions button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
-  dialog .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  /* One field per row: the list to choose from, or (after Rename) a box to type the new name. */
+  dialog .pair { display: flex; gap: 10px; align-items: stretch; }
+  dialog .pair > select, dialog .pair > input { flex: 1; min-width: 0; }
+  dialog .pair > input { display: none; }
+  dialog .pair.renaming > select { display: none; }
+  dialog .pair.renaming > input { display: block; }
+  dialog .pair .ren { flex: none; border-radius: 12px; padding: 0 16px; font-size: 16px; font-weight: 600; border: 1px solid var(--panel-2); background: var(--panel-2); color: var(--text); }
   #pickBtn { width: 100%; margin-top: 18px; padding: 18px; font-size: 20px; border-radius: 14px; border: 2px dashed var(--accent); background: transparent; color: var(--accent); font-weight: 600; }
   #status { margin-top: 14px; min-height: 24px; color: var(--accent); font-size: 17px; }
   #settingsDlg .storage { color: var(--muted); font-size: 14px; margin-right: auto; align-self: center; flex: 1 1 260px; line-height: 1.35; }
@@ -234,11 +245,13 @@
     <div class="pair">
       <select id="upPayload" aria-label="Choose title"></select>
       <input id="upPayloadName" type="text" maxlength="60" aria-label="Rename title" placeholder="Title name">
+      <button type="button" class="ren" aria-label="Rename title">Rename</button>
     </div>
     <label for="upCategory">Category</label>
     <div class="pair">
       <select id="upCategory" aria-label="Choose category"></select>
       <input id="upCategoryName" type="text" maxlength="60" aria-label="Rename category" placeholder="Category name">
+      <button type="button" class="ren" aria-label="Rename category">Rename</button>
     </div>
     <label for="upDesc">Description</label>
     <input id="upDesc" type="text" maxlength="140" placeholder="e.g. why this capability is so awesome">
