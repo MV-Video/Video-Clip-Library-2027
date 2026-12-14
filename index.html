@@ -64,33 +64,34 @@
 
   /* Bottom bar: one row that runs off the right edge and scrolls sideways, never wraps.
      Left to right: Home and section buttons, then (inside a payload) the breadcrumb and that payload's categories. */
-  nav#crumbs { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; padding: 10px 24px; background: var(--panel);
+  nav#crumbs { display: flex; align-items: center; flex-wrap: nowrap; gap: 28px; padding: 10px 28px; background: var(--panel);
     border-top: 1px solid var(--panel-2); font-size: 20px; min-height: 64px; flex: none; white-space: nowrap;
     overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
   nav#crumbs::-webkit-scrollbar { display: none; }
   nav#crumbs > * { flex: none; }
-  nav#crumbs .menu, nav#crumbs .trail, nav#crumbs .cats { display: flex; align-items: center; gap: 8px; flex: none; }
-  nav#crumbs .trail, nav#crumbs .cats { padding-left: 14px; border-left: 1px solid var(--panel-2); gap: 6px; }
-  nav#crumbs .cats { gap: 8px; }
-  nav#crumbs .cats .lbl { color: var(--muted); font-size: 16px; margin-right: 2px; flex: none; }
-  nav#crumbs button.chip { flex: none; background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 18px; padding: 10px 18px; border-radius: 999px; }
-  nav#crumbs button.chip.on { background: var(--accent); color: #0b1220; }
+  /* Discreet buttons: plain text with no pill or outline, spaced well apart. The current one is lit in the accent colour. */
+  nav#crumbs .menu, nav#crumbs .trail, nav#crumbs .cats { display: flex; align-items: center; gap: 22px; flex: none; }
+  nav#crumbs .trail { gap: 10px; }
+  nav#crumbs .cats .lbl { color: var(--muted); font-size: 15px; margin-right: -6px; flex: none; opacity: .8; }
+  nav#crumbs button.chip { flex: none; background: none; border: none; outline: none; color: var(--muted); font-weight: 600; font-size: 18px; padding: 10px 6px; border-radius: 10px; }
+  nav#crumbs button.chip.on { background: none; color: var(--accent); }
   .section-h { scroll-margin-top: 8px; color: var(--text); font-size: 26px; margin-top: 22px; }
   .section-h:first-child { margin-top: 6px; }
-  nav#crumbs button { background: none; border: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
+  nav#crumbs button { background: none; border: none; outline: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
   nav#crumbs button:active { background: var(--panel-2); }
   nav#crumbs .sep { color: var(--muted); }
   nav#crumbs .current { padding: 8px 10px; color: var(--text); font-weight: 600; }
 
-  /* Full-screen player */
-  #player { position: fixed; inset: 0; background: #000; z-index: 50; display: none; }
+  /* Player: fills the screen above the bottom bar, so the bar stays visible while a video plays. */
+  #player { position: relative; flex: 1; min-height: 0; background: #000; display: none;
+    margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left)); }
   #player.open { display: block; }
-  #player video { width: 100%; height: calc(100% - 64px - env(safe-area-inset-bottom)); object-fit: contain; background: #000; }
+  body.playing header, body.playing main { display: none; }
+  #player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
   #player .close { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right));
     background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 12px 22px; font-size: 20px; font-weight: 600; }
   #player .vtitle { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left));
     font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none; }
-  #player .crumbs-overlay { position: absolute; left: 0; right: 0; bottom: 0; }
 
   /* Upload / manage panel */
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--panel-2); border-radius: 22px; padding: 26px 28px;
@@ -123,13 +124,13 @@
 
   <main id="view" aria-live="polite"></main>
 
-  <nav id="crumbs" aria-label="Menu"></nav>
-
   <div id="player" role="dialog" aria-label="Video player">
-    <video id="video" playsinline webkit-playsinline controls preload="auto"></video>
+    <video id="video" playsinline webkit-playsinline controls controlslist="nofullscreen noremoteplayback" disablepictureinpicture preload="auto"></video>
     <div class="vtitle" id="vtitle"></div>
     <button class="close" id="closePlayer" type="button">Done</button>
   </div>
+
+  <nav id="crumbs" aria-label="Menu"></nav>
 
   <dialog id="uploadDlg">
     <h3>Add videos</h3>
