@@ -127,27 +127,60 @@
   // Each section (S&R, Medical...) is a group in that row, with its name above its squares.
   function renderHome(view) {
     const row = el("div", { class: "strip home-row" });
+    // Every object on Home is numbered in order across the whole row: 1, 2, 3... (12 with the standard set).
+    let num = 0;
     for (const s of homeSections()) {
       const cards = el("div", { class: "group-cards" });
       for (const p of s.payloads) {
-        // An "inline" payload (Platform Overview) has no card of its own: its videos and empty slots sit right on Home.
-        if (p.inline) { cards.append(...clipCards(p, p.categories[0], vidsFor(p.id))); continue; }
-        const n = vidsFor(p.id).length;
-        // More than one video: the payload image sits in front of up to two of its clips, stepped like a pile of cards.
-        const vs = vidsFor(p.id);
-        cards.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
-          vs.length > 1 ? stack([p.image, ...vs.map((v) => v.thumb)])
-            : p.image ? el("img", { src: p.image, alt: "" }) : el("span", { class: "ph43", "aria-hidden": "true" }),
-          el("div", { class: "label" }, p.name),
-          // Description and count belong to the card as a whole, so they show once, under the front picture only.
-          payloadDesc(p) ? el("div", { class: "desc" }, payloadDesc(p)) : null,
-          el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
+        // An "inline" payload (Platform Overview) has no card of its own: its videos and empty slots sit right on Home,
+        // each one the same size and look as every other object.
+        if (p.inline) {
+          const vs = vidsFor(p.id);
+          for (const v of vs) cards.append(objCard(++num, [v.thumb], v.title, null, fmtDur(v.duration) || "\u00a0", () => play(v)));
+          for (let i = vs.length; i < MIN_SLOTS; i++) {
+            const n = ++num;
+            cards.append(objCard(n, [], `Video ${n}`, null, "0 videos", () => openEntry(null, p.id, p.categories[0].id, i + 1), true));
+          }
+          continue;
+        }
+        const vs = vidsFor(p.id), n = vs.length;
+        cards.append(objCard(++num, vs.map((v) => v.thumb), p.name, payloadDesc(p),
+          n === 1 ? "1 video" : `${n} videos`, () => openPayload(p)));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
       row.append(el("section", { class: "group", id: `sec-${s.id}` }, el("h2", { class: "section-h" }, s.name), cards));
     }
     row.addEventListener("scroll", spySection, { passive: true });
     view.append(row);
+  }
+
+  // The gray picture every object shows until it has a video: a square in a circle, with a + in the square when
+  // a video can be added (unlocked), and the object's number under it. All the same plain mid-tone gray.
+  function emptyPic(num, wide, hasVideo) {
+    const plus = !hasVideo && !document.body.classList.contains("locked");
+    const svg = `<svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="62" fill="none" stroke="#fff" stroke-width="10" opacity=".85"/>` +
+      `<rect x="40" y="40" width="60" height="60" rx="8" fill="#fff" opacity=".85"/>` +
+      (plus ? `<path d="M70 52v36M52 70h36" stroke="#6b7280" stroke-width="8" stroke-linecap="round"/>` : "") + `</svg>`;
+    const pic = el("span", { class: wide ? "objpic wide" : "objpic", "aria-hidden": "true" });
+    pic.innerHTML = svg;
+    if (num != null) pic.append(el("span", { class: "num" }, String(num)));
+    return pic;
+  }
+
+  // One numbered object on Home. thumbs are its videos' thumbnails, front first: none (or no thumbnail) shows the
+  // gray picture; one shows that thumbnail; more than one shows up to three piled up. The number stays in the corner.
+  // slot: an empty Platform Overview place. Locked, it has nothing to play or add, so it does nothing when tapped.
+  function objCard(num, thumbs, label, desc, sub, onclick, slot) {
+    const pic = !thumbs.length ? emptyPic(num)
+      : thumbs.length > 1 ? stack(thumbs)
+      : thumbs[0] ? el("img", { src: thumbs[0], alt: "" }) : emptyPic(num, false, true);
+    const kids = [pic,
+      pic.classList.contains("objpic") ? null : el("span", { class: "badge" }, String(num)),
+      el("div", { class: "label" }, label),
+      desc ? el("div", { class: "desc" }, desc) : null,
+      el("div", { class: "sub" }, sub)];
+    if (slot && document.body.classList.contains("locked")) return el("div", { class: "card obj slot", "aria-disabled": "true" }, ...kids);
+    return el("button", { class: "card obj", type: "button", onclick }, ...kids);
   }
 
   // Bottom menu: one button per section (no Home button); each slides the row to that section.
@@ -262,7 +295,7 @@
     // Empty slots never play. Unlocked, tapping one opens a new entry for that one video; locked, they do nothing.
     const locked = document.body.classList.contains("locked");
     for (let i = vs.length; i < MIN_SLOTS; i++) {
-      const kids = [el("span", { class: "ph16" }, locked ? "" : "+"),
+      const kids = [emptyPic(null, true),
         el("div", { class: "label" }, `Video ${i + 1}`),
         el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to add a video")];
       out.push(locked
@@ -282,30 +315,9 @@
       menu.append(btn(s.id, s.name));
     }
     nav.append(menu);
-    if (p) {
-      const parts = [[p.name, () => (p.direct ? go({}) : go({ payloadId: p.id }))]];
-      if (c && !p.direct) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
-      if (v) parts.push([v.title, null]);
-      const trail = el("div", { class: "trail" });
-      parts.forEach(([label, fn], i) => {
-        if (i) trail.append(el("span", { class: "sep" }, "›"));
-        const last = i === parts.length - 1;
-        trail.append(last ? el("span", { class: "current" }, label)
-                          : el("button", { type: "button", onclick: () => { closePlayer(); fn(); } }, label));
-      });
-      nav.append(trail);
-      // Every category of the open payload stays one tap away.
-      const cats = el("div", { class: "cats" }, el("span", { class: "lbl" }, "Categories"));
-      for (const cat of p.categories) {
-        const on = c && cat.id === c.id;
-        cats.append(el("button", { class: on ? "chip on" : "chip", type: "button", "aria-current": on ? "page" : "false",
-          onclick: () => { closePlayer(); go({ payloadId: p.id, categoryId: cat.id }); } }, cat.name));
-      }
-      if (!p.direct) nav.append(cats);
-      markSection(p.section || "more");
-    } else {
-      markSection(firstSection());
-    }
+    // Inside a payload, a category or a video, the bar still shows only the sections, with the payload's section lit.
+    // The Back button on screen (and Close on the player) steps back up.
+    markSection(p ? p.section || "more" : firstSection());
   }
 
   /* ---------- Playback ---------- */

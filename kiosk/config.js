@@ -1,6 +1,7 @@
-// Kiosk content. Edit names, images and categories here.
+// Kiosk content. Edit names and categories here.
 // Each payload needs a unique "id"; each category needs an id unique within its payload.
-// Images live in the images/ folder (SVG, PNG or JPG all work).
+// Every object on Home is numbered 1, 2, 3... in order and shows a plain gray picture (square-in-a-circle icon, with a +
+// while it can take a video) until a video is uploaded; then it shows that video's thumbnail.
 window.KIOSK_CONFIG = {
   title: "Capabilities",
   // Sections of the Home screen, in order. The bottom menu shows Home plus one button per section,
@@ -16,36 +17,35 @@ window.KIOSK_CONFIG = {
   ],
   payloads: [
     { id: "p1", name: "Payload Alpha", description: "",
-      section: "sr", image: "images/payload-1.svg", direct: true,
+      section: "sr", direct: true,
       categories: [{ id: "overview", name: "Overview" }, { id: "install", name: "Installation" }, { id: "ops", name: "Operations" }] },
     { id: "p2", name: "Payload Bravo", description: "",
-      section: "sr", image: "images/payload-2.svg",
+      section: "sr",
       categories: [{ id: "overview", name: "Overview" }, { id: "features", name: "Key Features" }] },
-    // A payload with no image shows a plain mid-gray picture until an image is set here.
     { id: "p7", name: "Payload Golf", description: "",
-      section: "sr", image: "",
+      section: "sr",
       categories: [{ id: "overview", name: "Overview" }] },
     { id: "p3", name: "Payload Charlie", description: "",
-      section: "medical", image: "images/payload-3.svg",
+      section: "medical",
       categories: [{ id: "overview", name: "Overview" }, { id: "field", name: "Field Use" }, { id: "maint", name: "Maintenance" }] },
     { id: "p4", name: "Payload Delta", description: "",
-      section: "medical", image: "images/payload-4.svg",
+      section: "medical",
       categories: [{ id: "overview", name: "Overview" }, { id: "specs", name: "Specifications" }] },
     { id: "p8", name: "Payload Hotel", description: "",
-      section: "medical", image: "",
+      section: "medical",
       categories: [{ id: "overview", name: "Overview" }] },
     { id: "p5", name: "Payload Echo", description: "",
-      section: "kinetic", image: "images/payload-5.svg",
+      section: "kinetic",
       categories: [{ id: "overview", name: "Overview" }, { id: "missions", name: "Missions" }] },
     { id: "p6", name: "Payload Foxtrot", description: "",
-      section: "kinetic", image: "images/payload-6.svg",
+      section: "kinetic",
       categories: [{ id: "overview", name: "Overview" }, { id: "demo", name: "Live Demo" }] },
     { id: "p9", name: "Payload India", description: "",
-      section: "kinetic", image: "",
+      section: "kinetic",
       categories: [{ id: "overview", name: "Overview" }] },
-    // inline: true shows this payload's videos (and empty slots up to three) right on Home, with no card to tap first.
+    // inline: true shows this payload's videos (and empty slots up to three) right on Home, each looking like every other object.
     { id: "platform", name: "Platform Overview", description: "",
-      section: "platform", image: "images/payload-1.svg", direct: true, inline: true,
+      section: "platform", direct: true, inline: true,
       categories: [{ id: "overview", name: "Overview" }] }
   ]
 };
