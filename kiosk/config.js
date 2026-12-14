@@ -5,13 +5,15 @@ window.KIOSK_CONFIG = {
   title: "Capabilities",
   // Sections of the Home screen, in order. The bottom menu shows Home plus one button per section,
   // and each button jumps to that part of the screen. Give each payload a "section" id below.
+  // A payload with direct: true skips its category menu: tapping it plays its first video right away.
   sections: [
     { id: "sr",      name: "S&R" },
     { id: "medical", name: "Medical" },
-    { id: "kinetic", name: "Kinetic" }
+    { id: "kinetic", name: "Kinetic" },
+    { id: "platform", name: "Platform Overview" }
   ],
   payloads: [
-    { id: "p1", name: "Payload Alpha",   section: "sr", image: "images/payload-1.svg",
+    { id: "p1", name: "Payload Alpha",   section: "sr", image: "images/payload-1.svg", direct: true,
       categories: [{ id: "overview", name: "Overview" }, { id: "install", name: "Installation" }, { id: "ops", name: "Operations" }] },
     { id: "p2", name: "Payload Bravo",   section: "sr", image: "images/payload-2.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "features", name: "Key Features" }] },
