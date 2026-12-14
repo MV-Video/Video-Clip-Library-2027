@@ -66,6 +66,36 @@
   const DESC_KEY = "kioskPayloadDesc";
   const descEdits = () => { try { return JSON.parse(localStorage.getItem(DESC_KEY)) || {}; } catch { return {}; } };
   const payloadDesc = (p) => { const d = descEdits(); return (p.id in d ? d[p.id] : p.description) || ""; };
+  function setPayloadDesc(p, text) {
+    const d = descEdits(); text = text.trim();
+    if (text === (p.description || "")) delete d[p.id]; else d[p.id] = text;
+    localStorage.setItem(DESC_KEY, JSON.stringify(d));
+  }
+
+  // Payload ("title") and category names: config.js gives the defaults; Upload can rename them, saved on this iPad only.
+  // Only the shown name changes. Ids stay the same, so stored videos keep their place.
+  const NAMES_KEY = "kioskNames";
+  const nameEdits = () => { try { const n = JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; return { p: n.p || {}, c: n.c || {} }; } catch { return { p: {}, c: {} }; } };
+  function applyNames() {
+    const n = nameEdits();
+    for (const p of CFG.payloads) {
+      if (p.baseName == null) p.baseName = p.name;
+      p.name = n.p[p.id] || p.baseName;
+      for (const c of p.categories) {
+        if (c.baseName == null) c.baseName = c.name;
+        c.name = n.c[`${p.id}|${c.id}`] || c.baseName;
+      }
+    }
+  }
+  function renameItems(p, c, pName, cName) {
+    const n = nameEdits(); pName = pName.trim(); cName = cName.trim();
+    // An empty box, or the config.js name, goes back to the config.js name.
+    if (pName && pName !== p.baseName) n.p[p.id] = pName; else delete n.p[p.id];
+    if (c) { const k = `${p.id}|${c.id}`; if (cName && cName !== c.baseName) n.c[k] = cName; else delete n.c[k]; }
+    localStorage.setItem(NAMES_KEY, JSON.stringify(n));
+    applyNames();
+  }
+  applyNames();
 
   function go(next) { state = { payloadId: null, categoryId: null, ...next }; render(); $("#view").scrollTop = 0; }
 
@@ -294,13 +324,28 @@
     const ps = $("#upPayload"), cs = $("#upCategory");
     ps.replaceChildren(...CFG.payloads.map((p) => el("option", { value: p.id }, p.name)));
     if (pid) ps.value = pid;
+    // The text boxes beside each list hold the chosen item's current name, ready to edit.
+    const fillCatName = () => { const c = category(payload(ps.value), cs.value); $("#upCategoryName").value = c ? c.name : ""; };
     const fillCats = () => {
       const p = payload(ps.value);
       cs.replaceChildren(...p.categories.map((c) => el("option", { value: c.id }, c.name)));
       if (p.id === pid && cid) cs.value = cid;
+      $("#upPayloadName").value = p.name;
+      $("#upDesc").value = payloadDesc(p);
+      fillCatName();
     };
-    ps.onchange = fillCats; fillCats();
+    ps.onchange = fillCats; cs.onchange = fillCatName; fillCats();
   }
+  // Save the Title and Category names and the Description typed in the Upload panel.
+  function saveUploadNames() {
+    const p = payload($("#upPayload").value), c = category(p, $("#upCategory").value);
+    const pid = p.id, cid = c && c.id;
+    renameItems(p, c, $("#upPayloadName").value, $("#upCategoryName").value);
+    setPayloadDesc(p, $("#upDesc").value);
+    fillSelects(pid, cid);
+    render();
+  }
+  $("#upSaveNames").addEventListener("click", () => { saveUploadNames(); $("#status").textContent = "Names and description saved on this iPad."; });
 
   // Read duration and grab a thumbnail frame. Never blocks the upload if it fails.
   function probe(file) {
@@ -331,6 +376,7 @@
   $("#upFile").addEventListener("change", async (e) => {
     const files = [...e.target.files]; e.target.value = "";
     if (!files.length) return;
+    saveUploadNames();
     const status = $("#status"), pid = $("#upPayload").value, cid = $("#upCategory").value;
     const customTitle = $("#upTitle").value.trim();
     let ok = 0;

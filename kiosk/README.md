@@ -28,11 +28,13 @@ To try it on a computer first: in this folder run `python3 -m http.server 8000` 
 
 ## Load videos
 
-1. In the kiosk, tap **Upload**, pick a payload and category, then **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
+1. In the kiosk, tap **Upload**. Pick the **Title** (payload) and **Category**; the box beside each holds its name, so you can rename it right there. **Description** is the short line under the title on Home. Then tap **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
 2. Videos are saved on the iPad and play with no internet. **Settings** (gear button) lists them, shows space used, and lets you delete them.
 3. Test offline: turn on Airplane Mode, close the app (swipe it away), reopen it, play a video.
 
 Tips: one-minute H.264 MP4s at 1080p are usually 50–150 MB. Keep at least a few GB free on the iPad. Removing the Home Screen icon deletes the stored videos.
+
+Renaming a title or category, or changing a description, is saved when you add videos, or with **Save names** if you only want to rename. It applies to that iPad only and only changes the shown name: videos already stored stay in place. Clear a name box to go back to the name in `config.js`.
 
 ## Settings (gear button)
 
