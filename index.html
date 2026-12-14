@@ -49,6 +49,12 @@
   main.sideways { overflow: hidden; touch-action: pan-x; overscroll-behavior: none; }
   main.sideways .strip { touch-action: pan-x; overscroll-behavior-y: none; }
   h2 { font-size: 24px; margin: 6px 0 18px; font-weight: 600; color: var(--muted); }
+  /* Screen heading with a Back button in front of it. */
+  .head { display: flex; align-items: center; gap: 16px; margin: 6px 0 18px; }
+  .head h2 { margin: 0; }
+  button.back { flex: none; background: var(--panel); border: 1px solid var(--panel-2); border-radius: 12px; padding: 10px 18px 10px 14px;
+    font-size: 19px; font-weight: 600; color: var(--accent); }
+  button.back:active { background: var(--panel-2); }
 
   /* Image cards sit in one row that runs off the right edge and scrolls sideways.
      Card width is set so part of the next card always peeks in, which tells people they can swipe. */
@@ -132,9 +138,12 @@
   #player.open { display: block; }
   body.playing header, body.playing main { display: none; }
   #player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  #player .close { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right));
+  /* Back sits top left, where people look for it; Edit (unlocked only) sits top right. */
+  #player .close, #player .edit { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left));
     background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 12px 22px; font-size: 20px; font-weight: 600; }
-  #player .vtitle { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left));
+  #player .edit { left: auto; right: calc(16px + env(safe-area-inset-right)); }
+  body.locked #player .edit { display: none; }
+  #player .vtitle { position: absolute; top: calc(28px + env(safe-area-inset-top)); left: calc(150px + env(safe-area-inset-left));
     font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none; }
 
   /* Upload panel and dialogs */
@@ -200,6 +209,28 @@
   .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
   .switch input:checked + span { background: #22c55e; }
   .switch input:checked + span::after { transform: translateX(20px); }
+  /* Video entry: one video, standard fields, Back at the top and Cancel / Save at the bottom. */
+  #entryDlg { width: min(720px, 94vw); }
+  #entryDlg .e-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  #entryDlg .e-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #entryDlg .e-top { display: flex; gap: 18px; align-items: flex-start; }
+  #entryDlg .e-pic { display: flex; flex-direction: column; gap: 8px; flex: none; }
+  #entryDlg .e-thumb { width: 192px; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; display: grid; place-items: center; color: var(--muted); overflow: hidden; font-size: 30px; }
+  #entryDlg .e-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #entryDlg .s-picbtns { display: flex; gap: 8px; }
+  #entryDlg .e-btn { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 15px; font-weight: 600; }
+  #entryDlg .e-btn[hidden] { display: none; }
+  #entryDlg .e-file { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; padding-top: 4px; }
+  #entryDlg .e-lbl { color: var(--muted); font-size: 16px; }
+  #entryDlg .e-info { font-size: 17px; overflow-wrap: anywhere; }
+  #entryDlg label.e-field { display: block; margin: 14px 0 0; }
+  #entryDlg label.e-field > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 16px; }
+  #entryDlg input[type=number] { width: 110px; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); text-align: center; }
+  #entryDlg .e-row { display: flex; align-items: flex-end; gap: 28px; }
+  #entryDlg .e-show { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 16px; color: var(--muted); }
+  #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
+  #entryDlg .e-gone { color: var(--danger); margin-top: 12px; font-size: 16px; }
+  #entryDlg .e-note { color: var(--danger); margin-top: 12px; min-height: 20px; font-size: 16px; }
   .prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
   .prow b { font-size: 17px; }
   @media (max-width: 900px) {
@@ -232,8 +263,9 @@
 
   <div id="player" role="dialog" aria-label="Video player">
     <video id="video" playsinline webkit-playsinline controls controlslist="nofullscreen noremoteplayback" disablepictureinpicture preload="auto"></video>
+    <button class="close" id="closePlayer" type="button">&#8249; Back</button>
     <div class="vtitle" id="vtitle"></div>
-    <button class="close" id="closePlayer" type="button">Done</button>
+    <button class="edit" id="editPlaying" type="button">Edit</button>
   </div>
 
   <nav id="crumbs" aria-label="Menu"></nav>
@@ -261,8 +293,21 @@
     <button id="pickBtn" type="button">Choose MP4 files…</button>
     <div id="status"></div>
     <div class="actions">
-      <button type="button" data-close>Close</button>
-      <button type="button" id="upSaveNames" class="primary">Save names</button>
+      <button type="button" data-close>Cancel</button>
+      <button type="button" id="upSaveNames" class="primary">Save</button>
+    </div>
+  </dialog>
+
+  <!-- One video's entry: the same standard fields for every video. Nothing is stored until Save. -->
+  <dialog id="entryDlg">
+    <div class="e-head">
+      <button type="button" id="entryBack" class="back">&#8249; Back</button>
+      <h3 id="entryHead">Video</h3>
+    </div>
+    <div id="entryBody"></div>
+    <div class="actions">
+      <button type="button" id="entryCancel">Cancel</button>
+      <button type="button" id="entrySave" class="primary">Save</button>
     </div>
   </dialog>
 

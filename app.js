@@ -130,6 +130,8 @@
     for (const s of homeSections()) {
       const cards = el("div", { class: "group-cards" });
       for (const p of s.payloads) {
+        // An "inline" payload (Platform Overview) has no card of its own: its videos and empty slots sit right on Home.
+        if (p.inline) { cards.append(...clipCards(p, p.categories[0], vidsFor(p.id))); continue; }
         const n = vidsFor(p.id).length;
         // More than one video: the payload image sits in front of up to two of its clips, stepped like a pile of cards.
         const vs = vidsFor(p.id);
@@ -184,14 +186,21 @@
     if (v) play(v); else go({ payloadId: p.id });
   }
 
+  // A visible Back button at the top left of every screen below Home: one step up, never a dead end.
+  function heading(text, back) {
+    return el("div", { class: "head" },
+      el("button", { class: "back", type: "button", onclick: back }, "\u2039 Back"),
+      el("h2", {}, text));
+  }
+
   function renderPayload(view, p) {
     if (p.direct) {
-      // All of a direct payload's videos in one row, then empty slots up to three.
-      view.append(el("h2", {}, p.name));
+      // All of a direct payload's videos in one row, one card per video.
+      view.append(heading(p.name, () => go({})));
       view.append(clipRow(p, p.categories[0], vidsFor(p.id)));
       return;
     }
-    view.append(el("h2", {}, `${p.name}: choose a category`));
+    view.append(heading(`${p.name}: choose a category`, () => go({})));
     const list = el("div", { class: "list" });
     for (const c of p.categories) {
       const vs = vidsFor(p.id, c.id), n = vs.length;
@@ -226,33 +235,39 @@
   }
 
   function renderCategory(view, p, c) {
-    view.append(el("h2", {}, `${p.name} · ${c.name}`));
+    view.append(heading(`${p.name} · ${c.name}`, () => go(p.direct ? {} : { payloadId: p.id })));
     view.append(clipRow(p, c, vidsFor(p.id, c.id)));
   }
 
-  // Every category shows at least this many places: its videos first, then empty slots until there are three.
+  // Every category shows at least three places: its videos first, then empty slots until there are three.
+  // Each card is one video, one to one: a video card plays that video, an empty slot opens one new video entry.
   const MIN_SLOTS = 3;
   function clipRow(p, c, vs) {
     // Clips run off the right edge in one sideways-scrolling row of thumbnail cards.
     const strip = el("div", { class: "strip clips" });
+    strip.append(...clipCards(p, c, vs));
+    return strip;
+  }
+  function clipCards(p, c, vs) {
+    const out = [];
     for (const v of vs) {
-      strip.append(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
+      out.push(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
         v.thumb ? el("img", { class: "thumb16", src: v.thumb, alt: "" }) : el("span", { class: "ph16" }, "▶"),
         el("div", { class: "label" }, v.title),
         v.description ? el("div", { class: "desc" }, v.description) : null,
         el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
     }
-    // Empty slots never play. Unlocked, tapping one opens Upload for this category; locked, they do nothing.
+    // Empty slots never play. Unlocked, tapping one opens a new entry for that one video; locked, they do nothing.
     const locked = document.body.classList.contains("locked");
     for (let i = vs.length; i < MIN_SLOTS; i++) {
       const kids = [el("span", { class: "ph16" }, locked ? "" : "+"),
         el("div", { class: "label" }, `Video ${i + 1}`),
-        el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to upload")];
-      strip.append(locked
+        el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to add a video")];
+      out.push(locked
         ? el("div", { class: "card clip slot", "aria-disabled": "true" }, ...kids)
-        : el("button", { class: "card clip slot", type: "button", onclick: () => openUpload(p.id, c && c.id) }, ...kids));
+        : el("button", { class: "card clip slot", type: "button", onclick: () => openEntry(null, p.id, c && c.id, i + 1) }, ...kids));
     }
-    return strip;
+    return out;
   }
 
   function renderCrumbs(nav, p, c, v) {
@@ -290,7 +305,7 @@
   }
 
   /* ---------- Playback ---------- */
-  let currentUrl = null;
+  let currentUrl = null, playingVideo = null;
   async function play(v) {
     if (!v || v.hidden) return;
     const blob = await getBlob(v.id);
@@ -300,6 +315,7 @@
     const video = $("#video");
     video.src = currentUrl;
     $("#vtitle").textContent = v.title;
+    playingVideo = v;
     $("#player").classList.add("open");
     // The player takes the screen above the bottom bar, so the bar stays visible and visitors can always get back.
     document.body.classList.add("playing");
@@ -313,9 +329,12 @@
     if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
     $("#player").classList.remove("open");
     document.body.classList.remove("playing");
+    playingVideo = null;
     render();
   }
   $("#closePlayer").addEventListener("click", closePlayer);
+  // Unlocked only: Edit opens this video's entry, with the same fields as every other video.
+  $("#editPlaying").addEventListener("click", () => { const v = playingVideo; if (!v) return; $("#video").pause(); openEntry(v); });
   // Full screen would hide the bottom bar, so if someone taps the video's full-screen button, come straight back out.
   $("#video").addEventListener("webkitbeginfullscreen", () => {
     const v = $("#video"); setTimeout(() => { try { v.webkitExitFullscreen(); } catch { /* ignore */ } }, 0);
@@ -365,7 +384,8 @@
     fillSelects(pid, cid);
     render();
   }
-  $("#upSaveNames").addEventListener("click", () => { saveUploadNames(); $("#status").textContent = "Names and description saved on this iPad."; });
+  // Save keeps the names and description and closes the panel; Cancel closes it and keeps nothing that was not saved.
+  $("#upSaveNames").addEventListener("click", () => { saveUploadNames(); $("#uploadDlg").close(); });
 
   // Read duration and grab a thumbnail frame. Never blocks the upload if it fails.
   // Thumbnails are stored with each video's record on this iPad as 640x360 JPEG data (sharp on the iPad's screen).
@@ -447,6 +467,166 @@
   $("#uploadBtn").addEventListener("click", () => openUpload());
 
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+
+  /* ---------- Video entry ---------- */
+  // One video at a time, with the standard fields every video has: Title, Category, Description, Order, Show,
+  // Thumbnail and (for a stored video) Delete. Empty slots open a new entry with the same fields plus the file to add.
+  // Nothing is stored until Save. Back and Cancel throw the edit away. The record written is the same shape Settings
+  // writes, so nothing about how videos are stored on the iPad changes.
+  let entry = null;
+  function allPlaces() {
+    const out = [];
+    for (const p of CFG.payloads) for (const c of p.categories) out.push([`${p.id}|${c.id}`, p.direct ? p.name : `${p.name} › ${c.name}`]);
+    return out;
+  }
+  function openEntry(v, pid, cid, slot) {
+    if (document.body.classList.contains("locked")) return;
+    const place = v ? placeKey(v) : `${pid}|${cid || (payload(pid) && payload(pid).categories[0].id)}`;
+    const sibs = videos.filter((x) => placeKey(x) === place).sort(byPlace);
+    entry = v
+      ? { v, file: null, title: v.title, description: v.description || "", place, order: sibs.indexOf(v) + 1, show: !v.hidden, del: false,
+          thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }
+      : { v: null, file: null, title: "", description: "", place, order: sibs.length + 1, show: true, del: false,
+          thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: slot || sibs.length + 1 };
+    renderEntry();
+    $("#entryDlg").showModal();
+  }
+  function renderEntry() {
+    const d = entry, body = $("#entryBody");
+    $("#entryHead").textContent = d.v ? d.v.title : `Video ${d.slot}: new video`;
+    const field = (label, input) => el("label", { class: "e-field" }, el("span", {}, label), input);
+    const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
+    title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
+    const place = el("select", {});
+    const places = allPlaces(), opts = places.some(([k]) => k === d.place) ? places : [[d.place, "(not in config)"], ...places];
+    place.replaceChildren(...opts.map(([k, label]) => el("option", { value: k }, label)));
+    place.value = d.place; place.addEventListener("change", () => { d.place = place.value; });
+    const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)" });
+    desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
+    const order = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric" });
+    order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
+    const show = el("input", { type: "checkbox", "aria-label": "Show this video" }); show.checked = d.show;
+    const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
+    show.addEventListener("change", () => { d.show = show.checked; showLbl.textContent = d.show ? "Shown" : "Hidden"; });
+    // Video file: a new entry picks one; a stored video shows its size and length.
+    const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
+    const fileInfo = el("span", { class: "e-info" });
+    const fileBtn = el("button", { type: "button", class: "e-btn" }, "Choose video…");
+    const showFile = () => {
+      if (d.v) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
+      else fileInfo.textContent = d.file ? `${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}` : "No video chosen yet.";
+    };
+    fileBtn.addEventListener("click", () => fileInp.click());
+    fileInp.addEventListener("change", async () => {
+      const f = fileInp.files[0]; fileInp.value = ""; if (!f) return;
+      d.file = f; fileInfo.textContent = "Reading video…";
+      const { duration, thumb } = await probe(f);
+      d.duration = duration;
+      if (!d.customThumb) { d.thumb = thumb; d.firstFrame = !!thumb; }
+      if (!d.title.trim()) { d.title = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "); title.value = d.title; }
+      showFile(); showPic();
+    });
+    // Thumbnail: Change picks a picture; First frame goes back to the video's own.
+    const pic = el("span", { class: "s-thumb e-thumb" });
+    const picFile = el("input", { type: "file", accept: "image/*", hidden: "" });
+    const changePic = el("button", { type: "button", class: "e-btn" }, "Change");
+    const resetPic = el("button", { type: "button", class: "e-btn" }, "First frame");
+    const note = el("div", { class: "e-note" });
+    const showPic = () => {
+      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : "▶");
+      resetPic.hidden = d.firstFrame || (!d.v && !d.file);
+    };
+    changePic.addEventListener("click", () => picFile.click());
+    picFile.addEventListener("change", async () => {
+      const f = picFile.files[0]; picFile.value = ""; if (!f) return;
+      note.textContent = "";
+      try { d.thumb = await imageThumb(f); d.customThumb = true; d.firstFrame = false; showPic(); }
+      catch (e) { note.textContent = e.message || "That picture could not be used."; }
+    });
+    resetPic.addEventListener("click", async () => {
+      note.textContent = "";
+      const src = d.v ? await getBlob(d.v.id) : d.file;
+      const t = src ? (await probe(src)).thumb : null;
+      if (!t) { note.textContent = "Could not read the video's first frame."; return; }
+      d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
+    });
+    showFile(); showPic();
+    const del = el("button", { type: "button", class: "s-del" }, "Delete");
+    const gone = el("div", { class: "e-gone" }, "This video is deleted from this iPad when you tap Save.");
+    const sync = () => {
+      del.textContent = d.del ? "Undo delete" : "Delete";
+      gone.hidden = !d.del;
+      for (const f of [title, place, desc, order, show, changePic, resetPic, fileBtn]) f.disabled = d.del;
+    };
+    del.addEventListener("click", () => { d.del = !d.del; sync(); });
+    body.replaceChildren(
+      el("div", { class: "e-top" },
+        el("div", { class: "e-pic" }, pic, el("div", { class: "s-picbtns" }, changePic, resetPic), picFile),
+        el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, d.v ? null : fileBtn, fileInp)),
+      field("Title", title), field("Category", place), field("Description", desc),
+      el("div", { class: "e-row" }, field("Order", order),
+        el("label", { class: "show e-show" }, el("span", { class: "e-lbl" }, "Show"), el("span", { class: "switch" }, show, el("span")), showLbl),
+        d.v ? del : null),
+      gone, note);
+    sync();
+  }
+  // Put one record at a place and position; the other videos there are renumbered 1, 2, 3...
+  function placeRecord(rec, place, pos, leaving) {
+    const sibs = videos.filter((x) => x.id !== rec.id && placeKey(x) === place).sort(byPlace);
+    pos = Number.isFinite(pos) ? Math.min(Math.max(pos, 1), sibs.length + 1) : sibs.length + 1;
+    sibs.splice(pos - 1, 0, rec);
+    const out = sibs.map((x, i) => (x.order === i + 1 && x !== rec ? null : { ...x, order: i + 1 })).filter(Boolean);
+    // The videos left behind in the old category close the gap.
+    if (leaving && leaving !== place)
+      videos.filter((x) => x.id !== rec.id && placeKey(x) === leaving).sort(byPlace)
+        .forEach((x, i) => { if (x.order !== i + 1) out.push({ ...x, order: i + 1 }); });
+    return out;
+  }
+  async function saveEntry() {
+    const d = entry, btn = $("#entrySave"), note = $("#entryBody .e-note");
+    if (!d.v && !d.file) { note.textContent = "Choose a video file first."; return; }
+    btn.disabled = true;
+    try {
+      if (d.v && d.del) {
+        if (!confirm(`Delete "${d.v.title}" from this iPad? This cannot be undone.`)) return;
+        await deleteVideo(d.v.id);
+      } else {
+        const [payloadId, categoryId] = d.place.split("|");
+        const base = d.v || {
+          id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+          type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration, added: Date.now() };
+        const fallback = d.v ? d.v.title : d.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+        const rec = { ...base, payloadId, categoryId, title: d.title.trim() || fallback, hidden: !d.show,
+                      thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
+        const text = d.description.trim();
+        if (text) rec.description = text; else delete rec.description;
+        const recs = placeRecord(rec, d.place, d.order, d.v && placeKey(d.v));
+        const mine = recs.find((x) => x.id === rec.id);
+        if (!d.v) { note.textContent = "Saving video…"; await putVideo(mine, d.file); }
+        const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
+        for (const r of recs) if (d.v || r.id !== rec.id) tx.objectStore("meta").put(r);
+        await done(tx);
+        if (!d.v) localStorage.setItem("kioskLastUpload", JSON.stringify({ pid: payloadId, cid: categoryId }));
+      }
+      videos = await allMeta();
+      closeEntry();
+    } catch (err) {
+      note.textContent = `Could not save: ${err && err.message ? err.message : err}. The iPad may be out of space.`;
+    } finally { btn.disabled = false; }
+  }
+  // Back and Cancel both leave without saving. Coming from the player, the player closes too, so the list shows the change.
+  function closeEntry() {
+    entry = null;
+    if ($("#entryDlg").open) $("#entryDlg").close();
+    // Keep Home's sideways row where it was, so a Platform Overview slot stays in view after Save.
+    const row = $("#view .home-row"), x = row ? row.scrollLeft : 0;
+    if ($("#player").classList.contains("open")) closePlayer(); else render();
+    const again = $("#view .home-row"); if (again && x) again.scrollLeft = x;
+  }
+  $("#entrySave").addEventListener("click", saveEntry);
+  $("#entryCancel").addEventListener("click", closeEntry);
+  $("#entryBack").addEventListener("click", closeEntry);
+  $("#entryDlg").addEventListener("cancel", (e) => { e.preventDefault(); closeEntry(); });
 
   /* ---------- Settings ---------- */
   // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
