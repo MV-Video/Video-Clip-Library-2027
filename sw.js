@@ -15,23 +15,43 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+    caches.keys().then(async (keys) => {
+      const old = keys.filter((k) => k !== VERSION);
+      await Promise.all(old.map((k) => caches.delete(k)));
+      await self.clients.claim();
+      // Replacing an older version: reload any open kiosk window so it shows the new one right away.
+      // Not awaited: the reload's own request has to wait until this worker has finished activating.
+      if (old.length) {
+        self.clients.matchAll({ type: "window" })
+          .then((wins) => wins.forEach((w) => w.navigate(w.url).catch(() => {})));
+      }
+    })
   );
 });
 
+// Network first, cache as backup: when the iPad is online it always gets the newest files,
+// so a change shows up the first time the kiosk is opened. Offline, on weak Wi-Fi (no answer in
+// 3 seconds) or if the server has a problem, the copy saved on the iPad is used instead.
+const NET_WAIT_MS = 3000;
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
+  e.respondWith((async () => {
+    const saved = () => caches.match(req, { ignoreSearch: true })
+      .then((hit) => hit || (req.mode === "navigate" ? caches.match("./index.html") : undefined));
+    const net = fetch(req, { cache: "no-cache" }).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+      return res;
+    });
+    const slow = new Promise((r) => setTimeout(() => r("slow"), NET_WAIT_MS));
+    try {
+      const res = await Promise.race([net, slow]);
+      if (res !== "slow" && res.ok) return res;
+      const hit = await saved();
       if (hit) return hit;
-      return fetch(req).then((res) => {
-        // Cache any extra same-origin file (e.g. a new payload image) the first time it loads.
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-        return res;
-      }).catch(() => (req.mode === "navigate" ? caches.match("./index.html") : Response.error()));
-    })
-  );
+      return res === "slow" ? await net : res;
+    } catch {
+      return (await saved()) || Response.error();
+    }
+  })());
 });
