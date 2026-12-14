@@ -75,8 +75,13 @@
   nav#crumbs .cats .lbl { color: var(--muted); font-size: 15px; margin-right: -6px; flex: none; opacity: .8; }
   nav#crumbs button.chip { flex: none; background: none; border: none; outline: none; color: var(--muted); font-weight: 600; font-size: 18px; padding: 10px 6px; border-radius: 10px; }
   nav#crumbs button.chip.on { background: none; color: var(--accent); }
-  .section-h { scroll-margin-top: 8px; color: var(--text); font-size: 26px; margin-top: 22px; }
-  .section-h:first-child { margin-top: 6px; }
+  /* Home: one sideways row. Each section is a group with its name above its squares, and a thin divider between groups. */
+  .home-row { align-items: flex-start; }
+  .home-row .group { flex: none; display: flex; flex-direction: column; }
+  .home-row .group + .group { padding-left: 22px; border-left: 1px solid var(--panel-2); }
+  .home-row .group-cards { display: flex; gap: 22px; }
+  .home-row .group-cards > .card { flex: 0 0 clamp(240px, 30vw, 340px); scroll-snap-align: start; scroll-margin-left: 28px; }
+  .section-h { color: var(--text); font-size: 26px; margin: 6px 0 14px; }
   nav#crumbs button { background: none; border: none; outline: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
   nav#crumbs button:active { background: var(--panel-2); }
   nav#crumbs .sep { color: var(--muted); }

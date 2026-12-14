@@ -74,43 +74,34 @@
     return secs;
   }
 
+  // Home is one row of payload squares that runs off the right edge and scrolls sideways.
+  // Each section (S&R, Medical...) is a group in that row, with its name above its squares.
   function renderHome(view) {
+    const row = el("div", { class: "strip home-row" });
     for (const s of homeSections()) {
-      view.append(el("h2", { class: "section-h", id: `sec-${s.id}` }, s.name));
-      const strip = el("div", { class: "strip" });
+      const cards = el("div", { class: "group-cards" });
       for (const p of s.payloads) {
         const n = vidsFor(p.id).length;
-        strip.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
+        cards.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
           el("img", { src: p.image, alt: "" }),
           el("div", { class: "label" }, p.name),
           el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
       }
-      if (!s.payloads.length) strip.append(el("div", { class: "empty" }, "Nothing here yet."));
-      view.append(strip);
+      if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
+      row.append(el("section", { class: "group", id: `sec-${s.id}` }, el("h2", { class: "section-h" }, s.name), cards));
     }
-    view.append(el("div", { class: "home-spacer" }));
-    requestAnimationFrame(sizeSpacer);
+    row.addEventListener("scroll", spySection, { passive: true });
+    view.append(row);
   }
-  // Pad the end of Home so even the last section can be scrolled up to the top when its button is tapped.
-  function sizeSpacer() {
-    const view = $("#view"), sp = view.querySelector(".home-spacer"), heads = view.querySelectorAll(".section-h");
-    if (!sp || !heads.length) return;
-    sp.style.height = "0px";
-    const last = heads[heads.length - 1];
-    const need = view.clientHeight - (view.scrollHeight - (last.offsetTop - view.offsetTop - 8));
-    sp.style.height = `${Math.max(0, need)}px`;
-  }
-  window.addEventListener("resize", sizeSpacer);
 
-  // Bottom menu: Home goes to the top of the Home screen; a section button jumps to that part of it.
+  // Bottom menu: Home goes back to the start of the row; a section button slides the row to that section.
   function jumpTo(sectionId) {
     closePlayer();
     if (state.payloadId) go({});
-    const view = $("#view");
-    const h = sectionId && document.getElementById(`sec-${sectionId}`);
-    sizeSpacer();
+    const row = $("#view .home-row");
+    const g = sectionId && document.getElementById(`sec-${sectionId}`);
     jumping = Date.now();
-    view.scrollTo({ top: h ? h.offsetTop - view.offsetTop - 8 : 0, behavior: "smooth" });
+    if (row) row.scrollTo({ left: g ? g.offsetLeft - row.offsetLeft - 28 : 0, behavior: "smooth" });
     markSection(sectionId || "home");
   }
   function markSection(id) {
@@ -119,15 +110,15 @@
       b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "true" : "false");
     });
   }
-  // While someone swipes the Home screen up and down, light up the section that is in view.
+  // While someone swipes the row sideways, light up the section that is at the left edge.
   let jumping = 0;
-  $("#view").addEventListener("scroll", () => {
+  function spySection(e) {
     if (state.payloadId || Date.now() - jumping < 1000) return;
-    const view = $("#view"); let cur = "home";
-    for (const h of view.querySelectorAll(".section-h")) if (h.offsetTop - view.offsetTop - view.scrollTop < 120) cur = h.id.slice(4);
-    if (view.scrollTop < 20) cur = "home";
+    const row = e.currentTarget; let cur = "home";
+    for (const g of row.querySelectorAll(".group")) if (g.offsetLeft - row.offsetLeft - row.scrollLeft < row.clientWidth / 3) cur = g.id.slice(4);
+    if (row.scrollLeft < 20) cur = "home";
     markSection(cur);
-  }, { passive: true });
+  }
 
   // A "direct" payload has few clips, so tapping it plays its first video instead of opening the category menu.
   function firstVideo(p) {

@@ -4,7 +4,7 @@
 window.KIOSK_CONFIG = {
   title: "Capabilities",
   // Sections of the Home screen, in order. The bottom menu shows Home plus one button per section,
-  // and each button jumps to that part of the screen. Give each payload a "section" id below.
+  // and each button slides the Home row to that section. Give each payload a "section" id below.
   // A payload with direct: true skips its category menu: tapping it plays its first video right away.
   sections: [
     { id: "sr",      name: "S&R" },
