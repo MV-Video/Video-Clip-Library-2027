@@ -2,19 +2,26 @@
 // Each payload needs a unique "id"; each category needs an id unique within its payload.
 // Images live in the images/ folder (SVG, PNG or JPG all work).
 window.KIOSK_CONFIG = {
-  title: "Demo Video Library",
+  title: "Capabilities",
+  // Sections of the Home screen, in order. The bottom menu shows Home plus one button per section,
+  // and each button jumps to that part of the screen. Give each payload a "section" id below.
+  sections: [
+    { id: "sr",      name: "S&R" },
+    { id: "medical", name: "Medical" },
+    { id: "kinetic", name: "Kinetic" }
+  ],
   payloads: [
-    { id: "p1", name: "Payload Alpha",   image: "images/payload-1.svg",
+    { id: "p1", name: "Payload Alpha",   section: "sr", image: "images/payload-1.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "install", name: "Installation" }, { id: "ops", name: "Operations" }] },
-    { id: "p2", name: "Payload Bravo",   image: "images/payload-2.svg",
+    { id: "p2", name: "Payload Bravo",   section: "sr", image: "images/payload-2.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "features", name: "Key Features" }] },
-    { id: "p3", name: "Payload Charlie", image: "images/payload-3.svg",
+    { id: "p3", name: "Payload Charlie", section: "medical", image: "images/payload-3.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "field", name: "Field Use" }, { id: "maint", name: "Maintenance" }] },
-    { id: "p4", name: "Payload Delta",   image: "images/payload-4.svg",
+    { id: "p4", name: "Payload Delta",   section: "medical", image: "images/payload-4.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "specs", name: "Specifications" }] },
-    { id: "p5", name: "Payload Echo",    image: "images/payload-5.svg",
+    { id: "p5", name: "Payload Echo",    section: "kinetic", image: "images/payload-5.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "missions", name: "Missions" }] },
-    { id: "p6", name: "Payload Foxtrot", image: "images/payload-6.svg",
+    { id: "p6", name: "Payload Foxtrot", section: "kinetic", image: "images/payload-6.svg",
       categories: [{ id: "overview", name: "Overview" }, { id: "demo", name: "Live Demo" }] }
   ]
 };

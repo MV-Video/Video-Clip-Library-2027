@@ -65,18 +65,69 @@
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
-  function renderHome(view) {
-    view.append(el("h2", {}, "Choose a payload"));
-    const grid = el("div", { class: "grid" });
-    for (const p of CFG.payloads) {
-      const n = vidsFor(p.id).length;
-      grid.append(el("button", { class: "card", type: "button", onclick: () => go({ payloadId: p.id }) },
-        el("img", { src: p.image, alt: "" }),
-        el("div", { class: "label" }, p.name),
-        el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
-    }
-    view.append(grid);
+  // Home is split into sections (S&R, Medical, Kinetic...). Payloads with no known section go under "More" at the end.
+  function homeSections() {
+    const secs = (CFG.sections || []).map((s) => ({ ...s, payloads: CFG.payloads.filter((p) => p.section === s.id) }));
+    const known = new Set(secs.map((s) => s.id));
+    const rest = CFG.payloads.filter((p) => !known.has(p.section));
+    if (rest.length) secs.push({ id: "more", name: secs.length ? "More" : "Choose a payload", payloads: rest });
+    return secs;
   }
+
+  function renderHome(view) {
+    for (const s of homeSections()) {
+      view.append(el("h2", { class: "section-h", id: `sec-${s.id}` }, s.name));
+      const strip = el("div", { class: "strip" });
+      for (const p of s.payloads) {
+        const n = vidsFor(p.id).length;
+        strip.append(el("button", { class: "card", type: "button", onclick: () => go({ payloadId: p.id }) },
+          el("img", { src: p.image, alt: "" }),
+          el("div", { class: "label" }, p.name),
+          el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
+      }
+      if (!s.payloads.length) strip.append(el("div", { class: "empty" }, "Nothing here yet."));
+      view.append(strip);
+    }
+    view.append(el("div", { class: "home-spacer" }));
+    requestAnimationFrame(sizeSpacer);
+  }
+  // Pad the end of Home so even the last section can be scrolled up to the top when its button is tapped.
+  function sizeSpacer() {
+    const view = $("#view"), sp = view.querySelector(".home-spacer"), heads = view.querySelectorAll(".section-h");
+    if (!sp || !heads.length) return;
+    sp.style.height = "0px";
+    const last = heads[heads.length - 1];
+    const need = view.clientHeight - (view.scrollHeight - (last.offsetTop - view.offsetTop - 8));
+    sp.style.height = `${Math.max(0, need)}px`;
+  }
+  window.addEventListener("resize", sizeSpacer);
+
+  // Bottom menu: Home goes to the top of the Home screen; a section button jumps to that part of it.
+  function jumpTo(sectionId) {
+    closePlayer();
+    if (state.payloadId) go({});
+    const view = $("#view");
+    const h = sectionId && document.getElementById(`sec-${sectionId}`);
+    sizeSpacer();
+    jumping = Date.now();
+    view.scrollTo({ top: h ? h.offsetTop - view.offsetTop - 8 : 0, behavior: "smooth" });
+    markSection(sectionId || "home");
+  }
+  function markSection(id) {
+    document.querySelectorAll("#crumbs .menu .chip").forEach((b) => {
+      const on = b.dataset.sec === id;
+      b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "true" : "false");
+    });
+  }
+  // While someone swipes the Home screen up and down, light up the section that is in view.
+  let jumping = 0;
+  $("#view").addEventListener("scroll", () => {
+    if (state.payloadId || Date.now() - jumping < 1000) return;
+    const view = $("#view"); let cur = "home";
+    for (const h of view.querySelectorAll(".section-h")) if (h.offsetTop - view.offsetTop - view.scrollTop < 120) cur = h.id.slice(4);
+    if (view.scrollTop < 20) cur = "home";
+    markSection(cur);
+  }, { passive: true });
 
   function renderPayload(view, p) {
     view.append(el("h2", {}, `${p.name}: choose a category`));
@@ -97,27 +148,48 @@
         document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add MP4 clips to this category.")));
       return;
     }
-    const list = el("div", { class: "list" });
+    // Clips run off the right edge in one sideways-scrolling row of thumbnail cards.
+    const strip = el("div", { class: "strip clips" });
     for (const v of vs) {
-      list.append(el("button", { class: "row", type: "button", onclick: () => play(v) },
-        v.thumb ? el("img", { class: "thumb", src: v.thumb, alt: "" }) : el("span", { class: "ph" }, "▶"),
-        v.title, el("span", { class: "count" }, fmtDur(v.duration)), el("span", { class: "chev" }, "›")));
+      strip.append(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
+        v.thumb ? el("img", { class: "thumb16", src: v.thumb, alt: "" }) : el("span", { class: "ph16" }, "▶"),
+        el("div", { class: "label" }, v.title),
+        el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
     }
-    view.append(list);
+    view.append(strip);
   }
 
   function renderCrumbs(nav, p, c, v) {
     nav.replaceChildren();
-    const parts = [["Home", () => go({})]];
-    if (p) parts.push([p.name, () => go({ payloadId: p.id })]);
-    if (c) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
-    if (v) parts.push([v.title, null]);
-    parts.forEach(([label, fn], i) => {
-      if (i) nav.append(el("span", { class: "sep" }, "›"));
-      const last = i === parts.length - 1;
-      nav.append(last ? el("span", { class: "current" }, label)
-                      : el("button", { type: "button", onclick: () => { closePlayer(); fn(); } }, label));
-    });
+    const menu = el("div", { class: "menu" });
+    const btn = (id, label) => el("button", { class: "chip", type: "button", "data-sec": id, onclick: () => jumpTo(id === "home" ? null : id) }, label);
+    menu.append(btn("home", "Home"));
+    for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) menu.append(btn(s.id, s.name));
+    nav.append(menu);
+    if (p) {
+      const parts = [[p.name, () => go({ payloadId: p.id })]];
+      if (c) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
+      if (v) parts.push([v.title, null]);
+      const trail = el("div", { class: "trail" });
+      parts.forEach(([label, fn], i) => {
+        if (i) trail.append(el("span", { class: "sep" }, "›"));
+        const last = i === parts.length - 1;
+        trail.append(last ? el("span", { class: "current" }, label)
+                          : el("button", { type: "button", onclick: () => { closePlayer(); fn(); } }, label));
+      });
+      nav.append(trail);
+      // Every category of the open payload stays one tap away.
+      const cats = el("div", { class: "cats" }, el("span", { class: "lbl" }, "Categories"));
+      for (const cat of p.categories) {
+        const on = c && cat.id === c.id;
+        cats.append(el("button", { class: on ? "chip on" : "chip", type: "button", "aria-current": on ? "page" : "false",
+          onclick: () => { closePlayer(); go({ payloadId: p.id, categoryId: cat.id }); } }, cat.name));
+      }
+      nav.append(cats);
+      markSection(p.section || "more");
+    } else {
+      markSection("home");
+    }
   }
 
   /* ---------- Playback ---------- */

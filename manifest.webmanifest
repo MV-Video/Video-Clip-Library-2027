@@ -1,6 +1,6 @@
 {
-  "name": "Demo Video Library",
-  "short_name": "Demo Videos",
+  "name": "Capabilities",
+  "short_name": "Capabilities",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
