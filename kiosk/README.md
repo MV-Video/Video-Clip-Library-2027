@@ -11,7 +11,7 @@ A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, 
 | `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Kinetic, Platform Overview), payload names, images and categories |
 | `sw.js` | Service worker that keeps the app working offline. When the iPad is online it always loads the newest files, so changes show on the next open. Bump `VERSION` after any change |
 | `manifest.webmanifest`, `icons/` | Home Screen name and icon |
-| `images/` | Payload images (placeholders now) |
+| `images/` | Payload images (placeholders now) and `mv-logo.png`, the logo left of the title |
 
 ## Hosting (needs HTTPS)
 
@@ -29,7 +29,7 @@ To try it on a computer first: in this folder run `python3 -m http.server 8000` 
 ## Load videos
 
 1. In the kiosk, tap **Upload**, pick a payload and category, then **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
-2. Videos are saved on the iPad and play with no internet. **Manage** lists them, shows space used, and lets you delete.
+2. Videos are saved on the iPad and play with no internet. **Settings** (gear button) lists them, shows space used, and lets you delete them.
 3. Test offline: turn on Airplane Mode, close the app (swipe it away), reopen it, play a video.
 
 Tips: one-minute H.264 MP4s at 1080p are usually 50–150 MB. Keep at least a few GB free on the iPad. Removing the Home Screen icon deletes the stored videos.
@@ -41,7 +41,10 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - change its **category** (it can move to another payload too),
 - **rename** its title and give it a short **description** (shown under the title on the clip's card),
 - set its **order** number within its category (1 plays/shows first; a tie goes to the one you just renumbered),
-- switch **Show** off to hide it. A hidden video does not appear, count or play anywhere. Manage still lists it, marked Hidden.
+- switch **Show** off to hide it. A hidden video does not appear, count or play anywhere, but stays listed in Settings so you can switch it back on,
+- **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
+
+The bottom of Settings shows how many videos are stored and how much space they use.
 
 The top of Settings also holds the short **description** under each payload's name on Home (defaults come from `config.js`).
 
@@ -49,7 +52,7 @@ Nothing changes until you tap **Save**; **Cancel** throws the edits away. Settin
 
 ## Kiosk mode
 
-- **Lock** hides Upload, Manage, Lock and Settings. To show them again, press and hold the title for 3 seconds.
+- **Lock** hides Upload, Lock and Settings. To show them again, press and hold the title for 3 seconds.
 - The app returns to Home after 2 minutes with no touches (not while a video is playing).
 
 ## Guided Access (keeps visitors inside the kiosk)
