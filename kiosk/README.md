@@ -28,7 +28,7 @@ To try it on a computer first: in this folder run `python3 -m http.server 8000` 
 
 ## Load videos
 
-1. In the kiosk, tap **Upload**. Pick the **Title** (payload) and **Category** from their lists; tap **Rename** beside either to type a new name, then **Done**. **Description** is the short line under the title on Home. Then tap **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
+1. In the kiosk, tap an empty tile (the gray + tile) where the video belongs, then pick a clip from Files or Photos and tap **Save**.
 2. Videos are saved on the iPad and play with no internet. **Settings** (gear button) lists them, shows space used, and lets you delete them.
 3. Test offline: turn on Airplane Mode, close the app (swipe it away), reopen it, play a video.
 
@@ -55,7 +55,6 @@ Nothing changes until you tap **Save**; **Cancel** throws the edits away. Settin
 
 ## Kiosk mode
 
-- **Lock** hides Upload, Lock and Settings. To show them again, press and hold the title for 3 seconds.
 - The app returns to Home after 2 minutes with no touches (not while a video is playing).
 
 ## Guided Access (keeps visitors inside the kiosk)

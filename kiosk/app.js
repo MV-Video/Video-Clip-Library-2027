@@ -3,7 +3,6 @@
   "use strict";
   const CFG = window.KIOSK_CONFIG;
   const IDLE_MS = 120000;          // return to Home after 2 minutes with no touches
-  const UNLOCK_HOLD_MS = 3000;     // hold the title this long to show admin buttons again
 
   const $ = (s) => document.querySelector(s);
   const el = (tag, attrs = {}, ...kids) => {
@@ -492,7 +491,6 @@
     render();
   });
   function openUpload(pid, cid) { fillSelects(pid, cid); $("#status").textContent = ""; $("#uploadDlg").showModal(); }
-  $("#uploadBtn").addEventListener("click", () => openUpload());
 
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
@@ -718,7 +716,7 @@
 
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
-    if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap Upload to add some."));
+    if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap an empty tile to add one."));
     const places = [];
     for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, p.direct ? p.name : `${p.name} › ${c.name}`]);
     let group = null;
@@ -847,16 +845,6 @@
   $("#settingsCancel").addEventListener("click", () => { draft = null; $("#settingsDlg").close(); });
   $("#settingsDlg").addEventListener("cancel", () => { draft = null; });
 
-  /* ---------- Lock (kiosk mode) ---------- */
-  const setLocked = (on) => { document.body.classList.toggle("locked", on); localStorage.setItem("kioskLocked", on ? "1" : "0"); render(); };
-  $("#lockBtn").addEventListener("click", () => setLocked(true));
-  let holdTimer = null;
-  const title = $("#title");
-  const startHold = () => { holdTimer = setTimeout(() => setLocked(false), UNLOCK_HOLD_MS); };
-  const endHold = () => clearTimeout(holdTimer);
-  title.addEventListener("pointerdown", startHold);
-  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => title.addEventListener(ev, endHold));
-
   /* ---------- Idle reset ---------- */
   let idleTimer;
   const resetIdle = () => {
@@ -876,8 +864,9 @@
 
   /* ---------- Start ---------- */
   async function start() {
-    document.title = CFG.title; title.textContent = CFG.title;
-    document.body.classList.toggle("locked", localStorage.getItem("kioskLocked") === "1");
+    document.title = CFG.title; $("#title").textContent = CFG.title;
+    // Lock is gone: an iPad that was locked before this update opens unlocked.
+    localStorage.removeItem("kioskLocked");
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     try { videos = await allMeta(); } catch (e) { console.error(e); videos = []; }
     render(); resetIdle();
