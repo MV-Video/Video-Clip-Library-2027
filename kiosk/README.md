@@ -8,7 +8,7 @@ A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, 
 |---|---|
 | `index.html` | Page layout and styles |
 | `app.js` | Navigation, breadcrumbs, upload, on-device video storage (IndexedDB), playback, lock, idle reset |
-| `config.js` | **Edit this** to set the title, payload names, images and categories |
+| `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Kinetic), payload names, images and categories |
 | `sw.js` | Service worker that keeps the app working offline. Bump `VERSION` after any change |
 | `manifest.webmanifest`, `icons/` | Home Screen name and icon |
 | `images/` | Payload images (placeholders now) |
