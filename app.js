@@ -39,9 +39,15 @@
 
   async function allMeta() { const d = await db(); return req(d.transaction("meta").objectStore("meta").getAll()); }
   async function getBlob(id) { const d = await db(); return req(d.transaction("blobs").objectStore("blobs").get(id)); }
-  async function putVideo(meta, blob) {
+  async function putVideo(meta, file) {
+    // Copy the video's bytes into memory first. On iPad, a file picked from Photos or Files can be a link to a
+    // temporary copy that iPadOS later deletes; storing the bytes themselves keeps the video for good.
+    const blob = new Blob([await file.arrayBuffer()], { type: meta.type || file.type || "video/mp4" });
     const d = await db(); const tx = d.transaction(["meta", "blobs"], "readwrite");
-    tx.objectStore("blobs").put(blob, meta.id); tx.objectStore("meta").put(meta); return done(tx);
+    tx.objectStore("blobs").put(blob, meta.id); tx.objectStore("meta").put(meta); await done(tx);
+    // Read it back to be sure it was really saved.
+    const back = await getBlob(meta.id);
+    if (!back || back.size !== blob.size) throw new Error("the video did not save completely");
   }
   async function deleteVideo(id) {
     const d = await db(); const tx = d.transaction(["meta", "blobs"], "readwrite");
@@ -167,21 +173,22 @@
     markSection(cur);
   }
 
-  // A "direct" payload has few clips, so tapping it plays its first video instead of opening the category menu.
+  // A "direct" payload skips its category menu. With exactly one video, tapping it plays that video;
+  // with more (or none), it opens one row of all its videos, so a second upload is never out of reach.
   function firstVideo(p) {
     for (const c of p.categories) { const vs = vidsFor(p.id, c.id); if (vs.length) return vs[0]; }
     return vidsFor(p.id)[0];
   }
   function openPayload(p) {
-    const v = p.direct && firstVideo(p);
+    const v = p.direct && vidsFor(p.id).length === 1 && firstVideo(p);
     if (v) play(v); else go({ payloadId: p.id });
   }
 
   function renderPayload(view, p) {
     if (p.direct) {
-      // Only reached while a direct payload has no video yet: show its empty slots.
+      // All of a direct payload's videos in one row, then empty slots up to three.
       view.append(el("h2", {}, p.name));
-      view.append(clipRow(p, p.categories[0], []));
+      view.append(clipRow(p, p.categories[0], vidsFor(p.id)));
       return;
     }
     view.append(el("h2", {}, `${p.name}: choose a category`));
@@ -320,7 +327,9 @@
   $("#video").addEventListener("ended", () => setTimeout(closePlayer, 1500));
 
   /* ---------- Upload ---------- */
-  function fillSelects(pid = state.payloadId, cid = state.categoryId) {
+  // Upload opens on the category on screen; from Home, on the one used last (not always the first payload).
+  const lastUpload = () => { try { return JSON.parse(localStorage.getItem("kioskLastUpload")) || {}; } catch { return {}; } };
+  function fillSelects(pid = state.payloadId || lastUpload().pid, cid = state.payloadId ? state.categoryId : lastUpload().cid) {
     const ps = $("#upPayload"), cs = $("#upCategory");
     ps.replaceChildren(...CFG.payloads.map((p) => el("option", { value: p.id }, p.name)));
     if (pid) ps.value = pid;
@@ -335,7 +344,18 @@
       fillCatName();
     };
     ps.onchange = fillCats; cs.onchange = fillCatName; fillCats();
+    document.querySelectorAll("#uploadDlg .pair").forEach((pair) => setRenaming(pair, false));
   }
+  // Rename swaps the list for a text box holding the current name; Done swaps back (the new name is kept).
+  function setRenaming(pair, on) {
+    pair.classList.toggle("renaming", on);
+    pair.querySelector(".ren").textContent = on ? "Done" : "Rename";
+    if (on) { const i = pair.querySelector("input"); i.focus(); i.select(); }
+  }
+  document.querySelectorAll("#uploadDlg .pair .ren").forEach((b) => b.addEventListener("click", () => {
+    const pair = b.closest(".pair"), on = !pair.classList.contains("renaming");
+    if (!on) saveUploadNames(); else setRenaming(pair, true);
+  }));
   // Save the Title and Category names and the Description typed in the Upload panel.
   function saveUploadNames() {
     const p = payload($("#upPayload").value), c = category(p, $("#upCategory").value);
@@ -395,6 +415,7 @@
     if (!files.length) return;
     saveUploadNames();
     const status = $("#status"), pid = $("#upPayload").value, cid = $("#upCategory").value;
+    localStorage.setItem("kioskLastUpload", JSON.stringify({ pid, cid }));
     const customTitle = $("#upTitle").value.trim();
     let ok = 0;
     // New clips go to the end of their category's order.

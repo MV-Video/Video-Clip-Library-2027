@@ -28,7 +28,7 @@ To try it on a computer first: in this folder run `python3 -m http.server 8000` 
 
 ## Load videos
 
-1. In the kiosk, tap **Upload**. Pick the **Title** (payload) and **Category**; the box beside each holds its name, so you can rename it right there. **Description** is the short line under the title on Home. Then tap **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
+1. In the kiosk, tap **Upload**. Pick the **Title** (payload) and **Category** from their lists; tap **Rename** beside either to type a new name, then **Done**. **Description** is the short line under the title on Home. Then tap **Choose MP4 files…** and select clips from Files or Photos. You can select several at once.
 2. Videos are saved on the iPad and play with no internet. **Settings** (gear button) lists them, shows space used, and lets you delete them.
 3. Test offline: turn on Airplane Mode, close the app (swipe it away), reopen it, play a video.
 
@@ -81,5 +81,5 @@ Keep the iPad on its charger while it is on display.
 - Every category shows three places: its videos first, then dashed "empty slots" until there are three. An empty slot never plays. While unlocked, tapping one opens Upload for that category; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
 - Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
 
-- A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu: tapping it plays its first video. Remove the flag to bring the menu back.
+- A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu. With one video, tapping it plays that video; with more, it opens one row of all its videos. Remove the flag to bring the menu back.
 - Edit `config.js` (names, categories, image paths), drop new images in `images/`, add any new image paths to the `SHELL` list in `sw.js`, bump `VERSION` in `sw.js`, and re-upload the folder. Already-loaded videos stay on the iPad as long as payload and category `id`s are unchanged.
