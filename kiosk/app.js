@@ -350,7 +350,12 @@
     try { videos = await allMeta(); } catch (e) { console.error(e); videos = []; }
     render(); resetIdle();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
-      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Service worker failed", e));
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("Service worker failed", e));
+      // When a newer version takes over from an older one, reload once so the iPad shows it straight away.
+      if (navigator.serviceWorker.controller) {
+        let reloaded = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded) { reloaded = true; location.reload(); } });
+      }
     }
   }
   start();
