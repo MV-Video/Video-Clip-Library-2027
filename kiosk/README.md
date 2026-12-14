@@ -44,6 +44,7 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - **rename** its title and give it a short **description** (shown under the title on the clip's card),
 - set its **order** number within its category (1 plays/shows first; a tie goes to the one you just renumbered),
 - switch **Show** off to hide it. A hidden video does not appear, count or play anywhere, but stays listed in Settings so you can switch it back on,
+- **Change** its thumbnail to a picture from the Photo Library (or Files). The picture is trimmed to fit the 16:9 tile. **First frame** puts back the video's own thumbnail, which is its first frame,
 - **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
 
 The bottom of Settings shows how many videos are stored and how much space they use.
