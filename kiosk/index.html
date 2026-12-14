@@ -26,6 +26,10 @@
   button { font: inherit; color: inherit; cursor: pointer; }
 
   header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px 8px; gap: 16px; }
+  /* Starts about 100px in from the left edge so iPadOS window controls (the three "stop light" buttons
+     at the top left in windowed or Stage Manager mode) never sit on top of the logo. */
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: 72px; }
+  .brand .logo { height: 40px; width: auto; display: block; flex: none; pointer-events: none; }
   #title { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
   .admin { display: flex; gap: 10px; }
   .admin button { background: var(--panel); border: 1px solid var(--panel-2); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
@@ -128,7 +132,7 @@
   #player .vtitle { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left));
     font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none; }
 
-  /* Upload / manage panel */
+  /* Upload panel and dialogs */
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--panel-2); border-radius: 22px; padding: 26px 28px;
     width: min(680px, 92vw); max-height: 88vh; overflow-y: auto; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
@@ -140,12 +144,7 @@
   dialog .actions button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
   #pickBtn { width: 100%; margin-top: 18px; padding: 18px; font-size: 20px; border-radius: 14px; border: 2px dashed var(--accent); background: transparent; color: var(--accent); font-weight: 600; }
   #status { margin-top: 14px; min-height: 24px; color: var(--accent); font-size: 17px; }
-  .mrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--panel-2); font-size: 17px; }
-  .mrow .meta { flex: 1; min-width: 0; }
-  .mrow .meta small { color: var(--muted); display: block; }
-  .mrow button { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 8px 12px; }
-  .storage { color: var(--muted); font-size: 15px; margin-top: 14px; }
-  .mrow .tag { color: var(--muted); border: 1px solid var(--panel-2); border-radius: 6px; padding: 1px 6px; font-size: 13px; margin-left: 6px; }
+  #settingsDlg .storage { color: var(--muted); font-size: 14px; margin-right: auto; align-self: center; flex: 1 1 260px; line-height: 1.35; }
 
   /* Settings: every video on this iPad, with its place, title, description, order and show/hide. */
   #settingsDlg { width: min(1000px, 96vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
@@ -159,12 +158,22 @@
   #settingsDlg input[type=text], #settingsDlg input[type=number], #settingsDlg select {
     width: 100%; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); }
   #settingsDlg input[type=number] { text-align: center; padding: 10px 4px; }
-  .srow { display: grid; grid-template-columns: 64px 112px minmax(0, 1fr) minmax(200px, 270px) 76px; gap: 12px; align-items: center;
+  .srow { display: grid; grid-template-columns: 64px 112px minmax(0, 1fr) minmax(200px, 250px) 64px 76px; gap: 12px; align-items: center;
     padding: 12px 0; border-bottom: 1px solid var(--panel-2); }
   .srow .s-thumb { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; display: grid; place-items: center; color: var(--muted); }
   .srow .s-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .srow .s-small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; display: block; }
+  .srow .s-pic { display: flex; flex-direction: column; gap: 6px; }
+  .srow .s-pic small { color: var(--muted); font-size: 12px; text-align: center; }
   .srow.off .s-thumb, .srow.off .s-text { opacity: .45; }
+  /* Delete: marked rows fade and are removed only on Save; the same button reads Undo. */
+  .srow .s-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 10px 8px; font-size: 15px; font-weight: 600; }
+  .srow .s-gone { display: none; color: var(--danger); font-size: 14px; }
+  .srow.del > :not(.s-del) { opacity: .35; }
+  .srow.del .s-text { opacity: 1; }
+  .srow.del .s-text input { opacity: .35; }
+  .srow.del .s-gone { display: block; }
+  .srow.del .s-del { border-color: var(--panel-2); color: var(--text); }
   .srow .show { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
   /* On/off switch for Show. */
   .switch { position: relative; width: 52px; height: 32px; flex: none; }
@@ -176,7 +185,7 @@
   .prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
   .prow b { font-size: 17px; }
   @media (max-width: 900px) {
-    .srow { grid-template-columns: 64px 96px minmax(0, 1fr) 76px; }
+    .srow { grid-template-columns: 64px 96px minmax(0, 1fr) 64px 76px; }
     .srow .s-thumb { width: 96px; }
     .srow .s-place { grid-column: 3 / 4; }
     .prow { grid-template-columns: 150px minmax(0, 1fr); }
@@ -185,9 +194,11 @@
 </head>
 <body>
   <header>
-    <h1 id="title">Capabilities</h1>
+    <div class="brand">
+      <img class="logo" src="images/mv-logo.png" alt="MV logo">
+      <h1 id="title">Capabilities</h1>
+    </div>
     <div class="admin">
-      <button id="manageBtn" type="button">Manage</button>
       <button id="uploadBtn" class="primary" type="button">Upload</button>
       <button id="lockBtn" type="button" title="Hide admin buttons. Hold the title for 3 seconds to show them again.">Lock</button>
       <button id="settingsBtn" class="icon" type="button" title="Settings" aria-label="Settings">
@@ -223,13 +234,6 @@
     <div class="actions"><button type="button" data-close>Close</button></div>
   </dialog>
 
-  <dialog id="manageDlg">
-    <h3>Videos on this iPad</h3>
-    <div id="manageList"></div>
-    <div class="storage" id="storageInfo"></div>
-    <div class="actions"><button type="button" data-close>Close</button></div>
-  </dialog>
-
   <dialog id="settingsDlg">
     <div class="s-head">
       <h3>Settings</h3>
@@ -237,6 +241,7 @@
     </div>
     <div class="s-body" id="settingsBody"></div>
     <div class="actions">
+      <div class="storage" id="storageInfo"></div>
       <button type="button" id="settingsCancel">Cancel</button>
       <button type="button" id="settingsSave" class="primary">Save</button>
     </div>

@@ -6,7 +6,8 @@ const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png",
   "./images/payload-1.svg", "./images/payload-2.svg", "./images/payload-3.svg",
-  "./images/payload-4.svg", "./images/payload-5.svg", "./images/payload-6.svg"
+  "./images/payload-4.svg", "./images/payload-5.svg", "./images/payload-6.svg",
+  "./images/mv-logo.png"
 ];
 
 self.addEventListener("install", (e) => {
