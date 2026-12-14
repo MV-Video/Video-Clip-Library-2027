@@ -67,12 +67,25 @@
   /* Every empty picture (no thumbnail, empty slot, payload with no image) is the same mid-tone gray, so real thumbnails stand out. */
   .card .ph16 { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--empty); font-size: 44px; color: #e5e7eb; }
   .card .ph43 { width: 100%; aspect-ratio: 4 / 3; display: block; background: var(--empty); }
+  /* Gray picture for an object with no video yet: the square-in-a-circle icon (with a + when a video can be added)
+     and the object's number under it. Home objects are 4:3; empty clip slots inside a category are 16:9. */
+  .card { position: relative; }
+  .objpic { width: 100%; aspect-ratio: 4 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6%; background: var(--empty); color: #fff; flex: none; }
+  .objpic svg { width: 36%; height: auto; display: block; }
+  .objpic.wide { aspect-ratio: 16 / 9; }
+  .objpic.wide svg { width: 30%; }
+  .objpic .num { font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; line-height: 1; opacity: .95; }
+  /* Once an object has a video, its thumbnail shows and the number moves to a small badge in the corner. */
+  .card .badge { position: absolute; top: 10px; left: 10px; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px;
+    display: grid; place-items: center; background: rgba(15,23,42,.8); color: #fff; font-size: 16px; font-weight: 700; z-index: 2; }
   .card .dur { color: var(--muted); font-size: 16px; padding: 0 18px 16px; margin-top: -10px; }
   .card.clip .label { font-size: 18px; }
   /* Empty slot: looks like every other card, with a plain gray picture. It never plays. */
   .card.slot .ph16 { font-size: 52px; font-weight: 300; }
   .card.slot .label { color: var(--muted); }
   div.card.slot:active { transform: none; }
+  .card.obj .label { color: var(--text); }
   .card { background: var(--panel); border: none; border-radius: var(--radius); padding: 0; overflow: hidden;
     text-align: left; display: flex; flex-direction: column; transition: transform .12s; }
   .card:active { transform: scale(.97); }
@@ -107,7 +120,7 @@
   .empty { color: var(--muted); font-size: 20px; padding: 30px 4px; line-height: 1.5; }
 
   /* Bottom bar: one row that runs off the right edge and scrolls sideways, never wraps.
-     Centered: the section buttons (S&R first, no Home button), then (inside a payload) the breadcrumb and that payload's categories. */
+     Centered: the section buttons (S&R first, no Home button), on every screen. Nothing else is added inside a payload or video. */
   nav#crumbs { display: flex; align-items: center; flex-wrap: nowrap; gap: 28px; padding: 10px 28px; background: var(--panel);
     border-top: 1px solid var(--panel-2); font-size: 20px; min-height: 64px; flex: none; white-space: nowrap;
     overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
