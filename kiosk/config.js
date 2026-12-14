@@ -12,8 +12,9 @@ window.KIOSK_CONFIG = {
   sections: [
     { id: "sr",      name: "S&R" },
     { id: "medical", name: "Medical" },
+    { id: "agriculture", name: "Agriculture" },
     { id: "kinetic", name: "Kinetic" },
-    { id: "platform", name: "Platform Overview" }
+    { id: "platform", name: "Airframe" }
   ],
   payloads: [
     // Objects run Alpha, Bravo, Charlie... in order across Home. Each one holds one video.
@@ -35,17 +36,28 @@ window.KIOSK_CONFIG = {
     { id: "p6", name: "Payload Foxtrot", description: "",
       section: "medical", direct: true,
       categories: [{ id: "overview", name: "Overview" }, { id: "demo", name: "Live Demo" }] },
-    { id: "p7", name: "Payload Golf", description: "",
+    // Agriculture uses new ids (p10-p12) so videos already saved under Kinetic (p7-p9) stay in Kinetic.
+    { id: "p10", name: "Payload Golf", description: "",
+      section: "agriculture", direct: true,
+      categories: [{ id: "overview", name: "Overview" }] },
+    { id: "p11", name: "Payload Hotel", description: "",
+      section: "agriculture", direct: true,
+      categories: [{ id: "overview", name: "Overview" }] },
+    { id: "p12", name: "Payload India", description: "",
+      section: "agriculture", direct: true,
+      categories: [{ id: "overview", name: "Overview" }] },
+    { id: "p7", name: "Payload Juliet", description: "",
       section: "kinetic", direct: true,
       categories: [{ id: "overview", name: "Overview" }] },
-    { id: "p8", name: "Payload Hotel", description: "",
+    { id: "p8", name: "Payload Kilo", description: "",
       section: "kinetic", direct: true,
       categories: [{ id: "overview", name: "Overview" }] },
-    { id: "p9", name: "Payload India", description: "",
+    { id: "p9", name: "Payload Lima", description: "",
       section: "kinetic", direct: true,
       categories: [{ id: "overview", name: "Overview" }] },
+    // Airframe (shown as "Platform Overview" before) keeps the id "platform", so videos already saved there stay there.
     // inline: true shows this payload's videos (and empty slots up to three) right on Home, each looking like every other object.
-    { id: "platform", name: "Platform Overview", description: "",
+    { id: "platform", name: "Airframe", description: "",
       section: "platform", direct: true, inline: true,
       categories: [{ id: "overview", name: "Overview" }] }
   ]
