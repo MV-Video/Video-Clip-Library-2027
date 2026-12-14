@@ -53,8 +53,19 @@
   let videos = [];
   const payload = (id) => CFG.payloads.find((p) => p.id === id);
   const category = (p, id) => p && p.categories.find((c) => c.id === id);
-  const vidsFor = (pid, cid) => videos.filter((v) => v.payloadId === pid && (cid == null || v.categoryId === cid))
-                                      .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  // Videos visitors can see, in display order: by the payload's category order, then the order set in Settings,
+  // then by title. Videos switched off in Settings (hidden: true) never show or play anywhere.
+  // Older videos have no "order" yet; they sort after numbered ones, by title, as before.
+  const ord = (v) => (Number.isFinite(v.order) ? v.order : Infinity);
+  const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
+  const catIndex = (v) => { const p = payload(v.payloadId); const i = p ? p.categories.findIndex((c) => c.id === v.categoryId) : -1; return i < 0 ? 1e6 : i; };
+  const byPlace = (a, b) => (catIndex(a) - catIndex(b)) || ((ord(a) - ord(b)) || 0) || byTitle(a, b);
+  const vidsFor = (pid, cid) => videos.filter((v) => !v.hidden && v.payloadId === pid && (cid == null || v.categoryId === cid)).sort(byPlace);
+
+  // Payload descriptions: config.js gives the default; Settings can change it, saved on this iPad only.
+  const DESC_KEY = "kioskPayloadDesc";
+  const descEdits = () => { try { return JSON.parse(localStorage.getItem(DESC_KEY)) || {}; } catch { return {}; } };
+  const payloadDesc = (p) => { const d = descEdits(); return (p.id in d ? d[p.id] : p.description) || ""; };
 
   function go(next) { state = { payloadId: null, categoryId: null, ...next }; render(); $("#view").scrollTop = 0; }
 
@@ -87,6 +98,8 @@
         cards.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
           vs.length > 1 ? stack([p.image, ...vs.map((v) => v.thumb)]) : el("img", { src: p.image, alt: "" }),
           el("div", { class: "label" }, p.name),
+          // Description and count belong to the card as a whole, so they show once, under the front picture only.
+          payloadDesc(p) ? el("div", { class: "desc" }, payloadDesc(p)) : null,
           el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
@@ -187,6 +200,7 @@
       strip.append(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
         v.thumb ? el("img", { class: "thumb16", src: v.thumb, alt: "" }) : el("span", { class: "ph16" }, "▶"),
         el("div", { class: "label" }, v.title),
+        v.description ? el("div", { class: "desc" }, v.description) : null,
         el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
     }
     view.append(strip);
@@ -197,7 +211,8 @@
     const menu = el("div", { class: "menu" });
     const btn = (id, label) => el("button", { class: "chip", type: "button", "data-sec": id, onclick: () => jumpTo(id === "home" ? null : id) }, label);
     menu.append(btn("home", "Home"));
-    for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) menu.append(btn(s.id, s.name));
+    // A light gray line between every pair of buttons.
+    for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) menu.append(el("span", { class: "bar", "aria-hidden": "true" }), btn(s.id, s.name));
     nav.append(menu);
     if (p) {
       const parts = [[p.name, () => (p.direct ? go({}) : go({ payloadId: p.id }))]];
@@ -228,6 +243,7 @@
   /* ---------- Playback ---------- */
   let currentUrl = null;
   async function play(v) {
+    if (!v || v.hidden) return;
     const blob = await getBlob(v.id);
     if (!blob) { alert("This video file is missing. Please upload it again."); return; }
     if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -306,6 +322,9 @@
     const status = $("#status"), pid = $("#upPayload").value, cid = $("#upCategory").value;
     const customTitle = $("#upTitle").value.trim();
     let ok = 0;
+    // New clips go to the end of their category's order.
+    let nextOrder = videos.filter((v) => v.payloadId === pid && v.categoryId === cid).reduce((m, v) => Math.max(m, Number.isFinite(v.order) ? v.order : 0), 0)
+                    || videos.filter((v) => v.payloadId === pid && v.categoryId === cid).length;
     for (const [i, f] of files.entries()) {
       status.textContent = `Saving ${i + 1} of ${files.length}: ${f.name}…`;
       try {
@@ -314,7 +333,7 @@
           id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
           payloadId: pid, categoryId: cid,
           title: (files.length === 1 && customTitle) || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
-          type: f.type || "video/mp4", size: f.size, duration, thumb, added: Date.now()
+          type: f.type || "video/mp4", size: f.size, duration, thumb, added: Date.now(), order: ++nextOrder
         };
         await putVideo(meta, f);
         ok++;
@@ -337,7 +356,7 @@
     for (const v of [...videos].sort((a, b) => a.payloadId.localeCompare(b.payloadId) || a.categoryId.localeCompare(b.categoryId))) {
       const p = payload(v.payloadId), c = category(p, v.categoryId);
       box.append(el("div", { class: "mrow" },
-        el("div", { class: "meta" }, v.title, el("small", {}, `${p ? p.name : "?"} › ${c ? c.name : "?"} · ${fmtSize(v.size)} · ${fmtDur(v.duration)}`)),
+        el("div", { class: "meta" }, v.title, v.hidden ? el("span", { class: "tag" }, "Hidden") : null, el("small", {}, `${p ? p.name : "?"} › ${c ? c.name : "?"} · ${fmtSize(v.size)} · ${fmtDur(v.duration)}`)),
         el("button", { type: "button", onclick: async () => {
           if (!confirm(`Delete "${v.title}" from this iPad?`)) return;
           await deleteVideo(v.id); videos = await allMeta(); renderManage(); render();
@@ -353,6 +372,109 @@
   }
   $("#manageBtn").addEventListener("click", async () => { await renderManage(); $("#manageDlg").showModal(); });
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+
+  /* ---------- Settings ---------- */
+  // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
+  // Video records keep all their old fields and gain three optional ones: description, order and hidden.
+  let draft = null;
+  const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
+  function openSettings() {
+    // Number each category's videos 1, 2, 3... in the order visitors see them now.
+    const sorted = [...videos].sort((a, b) => {
+      const pa = CFG.payloads.findIndex((p) => p.id === a.payloadId), pb = CFG.payloads.findIndex((p) => p.id === b.payloadId);
+      return ((pa < 0 ? 1e6 : pa) - (pb < 0 ? 1e6 : pb)) || a.payloadId.localeCompare(b.payloadId) || byPlace(a, b);
+    });
+    const seen = {};
+    draft = {
+      videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
+        return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden }; }),
+      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
+    };
+    renderSettings();
+    $("#settingsBody").scrollTop = 0;
+    $("#settingsDlg").showModal();
+  }
+
+  function renderSettings() {
+    const body = $("#settingsBody"); body.replaceChildren();
+    if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap Upload to add some."));
+    const places = [];
+    for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, p.direct ? p.name : `${p.name} › ${c.name}`]);
+    let group = null;
+    for (const d of draft.videos) {
+      if (d.v.payloadId + "|" + d.v.categoryId !== group) {
+        group = placeKey(d.v);
+        const p = payload(d.v.payloadId), c = category(p, d.v.categoryId);
+        body.append(el("h4", {}, p ? (p.direct ? p.name : `${p.name} › ${c ? c.name : "?"}`) : "Unknown payload"));
+      }
+      const order = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric", "aria-label": "Order" });
+      order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
+      const title = el("input", { type: "text", maxlength: "120", "aria-label": "Title" });
+      title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
+      const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)", "aria-label": "Description" });
+      desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
+      const place = el("select", { "aria-label": "Category" });
+      const opts = places.some(([k]) => k === d.place) ? places : [[d.place, "(not in config)"], ...places];
+      place.replaceChildren(...opts.map(([k, label]) => el("option", { value: k }, label)));
+      place.value = d.place; place.addEventListener("change", () => { d.place = place.value; });
+      const show = el("input", { type: "checkbox", "aria-label": "Show this video" });
+      show.checked = d.show;
+      const row = el("div", { class: d.show ? "srow" : "srow off" },
+        el("div", {}, el("span", { class: "s-small" }, "Order"), order),
+        d.v.thumb ? el("img", { class: "s-thumb", src: d.v.thumb, alt: "" }) : el("span", { class: "s-thumb" }, "▶"),
+        el("div", { class: "s-text" }, title, desc),
+        el("div", { class: "s-place" }, el("span", { class: "s-small" }, "Category"), place),
+        el("label", { class: "show" }, el("span", { class: "switch" }, show, el("span")), d.show ? "Shown" : "Hidden"));
+      show.addEventListener("change", () => {
+        d.show = show.checked; row.classList.toggle("off", !d.show); row.lastChild.lastChild.textContent = d.show ? "Shown" : "Hidden";
+      });
+      body.append(row);
+    }
+    // After the videos: the short line under each payload's name on Home.
+    body.append(el("h4", {}, "Home card descriptions"));
+    for (const p of CFG.payloads) {
+      const inp = el("input", { type: "text", maxlength: "140", placeholder: "Short description", "aria-label": `${p.name} description` });
+      inp.value = draft.desc[p.id]; inp.addEventListener("input", () => { draft.desc[p.id] = inp.value; });
+      body.append(el("div", { class: "prow" }, el("b", {}, p.name), inp));
+    }
+  }
+
+  async function saveSettings() {
+    const btn = $("#settingsSave"); btn.disabled = true;
+    try {
+      // Renumber each category 1, 2, 3... by the numbers typed in. On a tie, a video whose number was just changed goes first.
+      const groups = {};
+      for (const d of draft.videos) (groups[d.place] ||= []).push(d);
+      const out = [];
+      for (const list of Object.values(groups)) {
+        list.map((d, i) => ({ d, i, n: Number.isFinite(d.order) ? d.order : Infinity, moved: d.order !== d.startOrder || placeKey(d.v) !== d.place }))
+          .sort((a, b) => ((a.n - b.n) || 0) || (b.moved - a.moved) || (a.i - b.i))
+          .forEach(({ d }, i) => {
+            const [payloadId, categoryId] = d.place.split("|");
+            const rec = { ...d.v, payloadId, categoryId, title: d.title.trim() || d.v.title, order: i + 1, hidden: !d.show };
+            const text = d.description.trim();
+            if (text) rec.description = text; else delete rec.description;
+            out.push(rec);
+          });
+      }
+      const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
+      for (const rec of out) tx.objectStore("meta").put(rec);
+      await done(tx);
+      const edits = {};
+      for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
+      localStorage.setItem(DESC_KEY, JSON.stringify(edits));
+      videos = await allMeta();
+      draft = null;
+      $("#settingsDlg").close();
+      render();
+    } catch (err) {
+      alert(`Could not save: ${err && err.message ? err.message : err}`);
+    } finally { btn.disabled = false; }
+  }
+  $("#settingsBtn").addEventListener("click", openSettings);
+  $("#settingsSave").addEventListener("click", saveSettings);
+  $("#settingsCancel").addEventListener("click", () => { draft = null; $("#settingsDlg").close(); });
+  $("#settingsDlg").addEventListener("cancel", () => { draft = null; });
 
   /* ---------- Lock (kiosk mode) ---------- */
   const setLocked = (on) => { document.body.classList.toggle("locked", on); localStorage.setItem("kioskLocked", on ? "1" : "0"); render(); };
