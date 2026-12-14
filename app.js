@@ -158,14 +158,16 @@
   const STACK_MAX = 3;
   function stack(srcs, size) {
     const pics = srcs.slice(0, STACK_MAX), n = pics.length;
-    const step = size === "small" ? 12 : 26;   // pixels each picture sits right of and below the one behind it
+    // Each picture behind shows about one sixth of its width at the left and one sixth of its height at the top
+    // of the one in front. Every layer is the same size, and the whole pile fills the box:
+    // layer = 6 / (5 + n) of the box, step = 1 / (5 + n) of the box (so step = layer / 6).
+    const size100 = 600 / (5 + n), step100 = 100 / (5 + n);
     const box = el("span", { class: size ? `stack ${size}` : "stack", "aria-hidden": "true" });
-    // Back to front, so the first picture is drawn last and sits on top.
+    // Back to front, so the first picture is drawn last and sits on top, lowest and furthest right.
     for (let i = n - 1; i >= 0; i--) {
       const layer = pics[i] ? el("img", { src: pics[i], alt: "" }) : el("span", { class: "blank" }, "▶");
-      const off = (n - 1 - i) * step, shrink = (n - 1) * step;
-      Object.assign(layer.style, { left: `${off}px`, top: `${off}px`,
-        width: `calc(100% - ${shrink}px)`, height: `calc(100% - ${shrink}px)` });
+      const off = (n - 1 - i) * step100;
+      Object.assign(layer.style, { left: `${off}%`, top: `${off}%`, width: `${size100}%`, height: `${size100}%` });
       box.append(layer);
     }
     return box;
