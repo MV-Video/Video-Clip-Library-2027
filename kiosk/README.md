@@ -8,7 +8,7 @@ A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, 
 |---|---|
 | `index.html` | Page layout and styles |
 | `app.js` | Navigation, upload, on-device video storage (IndexedDB), playback, lock, idle reset |
-| `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Kinetic, Platform Overview), payload names and categories |
+| `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Agriculture, Kinetic, Airframe), payload names and categories |
 | `sw.js` | Service worker that keeps the app working offline. When the iPad is online it always loads the newest files, so changes show on the next open. Bump `VERSION` after any change |
 | `manifest.webmanifest`, `icons/` | Home Screen name and icon |
 | `images/` | `mv-logo.png`, the logo left of the title |
@@ -79,7 +79,7 @@ Keep the iPad on its charger while it is on display.
 ## Changing content
 
 - Every category shows three places: its videos first, then dashed "empty slots" (Video 1, Video 2, Video 3) until there are three. Each card is one video: a video card plays it, and an empty slot never plays. While unlocked, tapping an empty slot opens a new entry for that one video; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
-- Platform Overview (`inline: true` in `config.js`) shows its three places right on Home, with no card to tap first.
+- Airframe (`inline: true` in `config.js`) shows its three places right on Home, with no card to tap first.
 - **Video entry**: every video has the same fields: Title, Category, Description, Order, Show, Thumbnail and (for a stored video) Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
 - Every screen below Home has a **‹ Back** button at the top left, and the player has **‹ Back** at the top left too.
 - Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
