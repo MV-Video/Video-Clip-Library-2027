@@ -78,7 +78,10 @@ Keep the iPad on its charger while it is on display.
 
 ## Changing content
 
-- Every category shows three places: its videos first, then dashed "empty slots" until there are three. An empty slot never plays. While unlocked, tapping one opens Upload for that category; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
+- Every category shows three places: its videos first, then dashed "empty slots" (Video 1, Video 2, Video 3) until there are three. Each card is one video: a video card plays it, and an empty slot never plays. While unlocked, tapping an empty slot opens a new entry for that one video; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
+- Platform Overview (`inline: true` in `config.js`) shows its three places right on Home, with no card to tap first.
+- **Video entry**: every video has the same fields: Title, Category, Description, Order, Show, Thumbnail and (for a stored video) Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
+- Every screen below Home has a **‹ Back** button at the top left, and the player has **‹ Back** at the top left too.
 - Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
 
 - A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu. With one video, tapping it plays that video; with more, it opens one row of all its videos. Remove the flag to bring the menu back.

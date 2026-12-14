@@ -32,6 +32,10 @@ window.KIOSK_CONFIG = {
       categories: [{ id: "overview", name: "Overview" }, { id: "missions", name: "Missions" }] },
     { id: "p6", name: "Payload Foxtrot", description: "",
       section: "kinetic", image: "images/payload-6.svg",
-      categories: [{ id: "overview", name: "Overview" }, { id: "demo", name: "Live Demo" }] }
+      categories: [{ id: "overview", name: "Overview" }, { id: "demo", name: "Live Demo" }] },
+    // inline: true shows this payload's videos (and empty slots up to three) right on Home, with no card to tap first.
+    { id: "platform", name: "Platform Overview", description: "",
+      section: "platform", image: "images/payload-1.svg", direct: true, inline: true,
+      categories: [{ id: "overview", name: "Overview" }] }
   ]
 };
