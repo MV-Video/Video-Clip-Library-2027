@@ -80,7 +80,7 @@
       const strip = el("div", { class: "strip" });
       for (const p of s.payloads) {
         const n = vidsFor(p.id).length;
-        strip.append(el("button", { class: "card", type: "button", onclick: () => go({ payloadId: p.id }) },
+        strip.append(el("button", { class: "card", type: "button", onclick: () => openPayload(p) },
           el("img", { src: p.image, alt: "" }),
           el("div", { class: "label" }, p.name),
           el("div", { class: "sub" }, n === 1 ? "1 video" : `${n} videos`)));
@@ -129,7 +129,23 @@
     markSection(cur);
   }, { passive: true });
 
+  // A "direct" payload has few clips, so tapping it plays its first video instead of opening the category menu.
+  function firstVideo(p) {
+    for (const c of p.categories) { const vs = vidsFor(p.id, c.id); if (vs.length) return vs[0]; }
+    return vidsFor(p.id)[0];
+  }
+  function openPayload(p) {
+    const v = p.direct && firstVideo(p);
+    if (v) play(v); else go({ payloadId: p.id });
+  }
+
   function renderPayload(view, p) {
+    if (p.direct) {
+      view.append(el("h2", {}, p.name));
+      view.append(el("div", { class: "empty" }, "No video here yet.",
+        document.body.classList.contains("locked") ? null : el("div", {}, "Tap Upload at the top to add an MP4 clip for this payload.")));
+      return;
+    }
     view.append(el("h2", {}, `${p.name}: choose a category`));
     const list = el("div", { class: "list" });
     for (const c of p.categories) {
@@ -167,8 +183,8 @@
     for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) menu.append(btn(s.id, s.name));
     nav.append(menu);
     if (p) {
-      const parts = [[p.name, () => go({ payloadId: p.id })]];
-      if (c) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
+      const parts = [[p.name, () => (p.direct ? go({}) : go({ payloadId: p.id }))]];
+      if (c && !p.direct) parts.push([c.name, () => go({ payloadId: p.id, categoryId: c.id })]);
       if (v) parts.push([v.title, null]);
       const trail = el("div", { class: "trail" });
       parts.forEach(([label, fn], i) => {
@@ -185,7 +201,7 @@
         cats.append(el("button", { class: on ? "chip on" : "chip", type: "button", "aria-current": on ? "page" : "false",
           onclick: () => { closePlayer(); go({ payloadId: p.id, categoryId: cat.id }); } }, cat.name));
       }
-      nav.append(cats);
+      if (!p.direct) nav.append(cats);
       markSection(p.section || "more");
     } else {
       markSection("home");
