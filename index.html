@@ -15,7 +15,7 @@
 <style>
   :root {
     --bg: #0f172a; --panel: #1e293b; --panel-2: #334155; --text: #f1f5f9; --muted: #94a3b8;
-    --accent: #38bdf8; --danger: #f87171; --radius: 18px;
+    --accent: #38bdf8; --empty: #6b7280; --danger: #f87171; --radius: 18px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -64,12 +64,13 @@
   .strip > .card { min-width: 0; flex: 0 0 clamp(173px, 21.6vw, 245px); scroll-snap-align: start; }
   .strip.clips > .card { flex-basis: clamp(187px, 24.5vw, 288px); }
   .card .thumb16 { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; }
-  .card .ph16 { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--panel-2); font-size: 44px; color: var(--muted); }
+  /* Every empty picture (no thumbnail, empty slot, payload with no image) is the same mid-tone gray, so real thumbnails stand out. */
+  .card .ph16 { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--empty); font-size: 44px; color: #e5e7eb; }
+  .card .ph43 { width: 100%; aspect-ratio: 4 / 3; display: block; background: var(--empty); }
   .card .dur { color: var(--muted); font-size: 16px; padding: 0 18px 16px; margin-top: -10px; }
   .card.clip .label { font-size: 18px; }
-  /* Empty slot: a dashed placeholder the same size as a clip card. It never plays. */
-  .card.slot { background: transparent; border: 2px dashed var(--panel-2); }
-  .card.slot .ph16 { background: rgba(51,65,85,.35); font-size: 52px; font-weight: 300; }
+  /* Empty slot: looks like every other card, with a plain gray picture. It never plays. */
+  .card.slot .ph16 { font-size: 52px; font-weight: 300; }
   .card.slot .label { color: var(--muted); }
   div.card.slot:active { transform: none; }
   .card { background: var(--panel); border: none; border-radius: var(--radius); padding: 0; overflow: hidden;
@@ -91,7 +92,7 @@
   .row .count { margin-left: auto; color: var(--muted); font-size: 18px; font-weight: 400; }
   .row .chev { color: var(--muted); font-size: 28px; }
   .row img.thumb { width: 128px; height: 72px; object-fit: cover; border-radius: 10px; background: #000; flex: none; }
-  .row .ph { width: 128px; height: 72px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; flex: none; font-size: 28px; }
+  .row .ph { width: 128px; height: 72px; border-radius: 10px; background: var(--empty); display: grid; place-items: center; flex: none; font-size: 28px; }
   /* Stacked pictures for a payload or category with more than one video: up to three, each stepped
      right and down from the one behind it. app.js places each layer with plain pixel offsets. */
   /* min-width: 0 and the 18px side margin: Safari otherwise lets a card with a pile grow wider than its slot,
@@ -100,18 +101,21 @@
   .stack > * { position: absolute; display: block; box-sizing: border-box; border-radius: 12px; overflow: hidden;
     border: 2px solid rgba(255,255,255,.55); box-shadow: -3px -3px 12px rgba(0,0,0,.6); background: #000; }
   .card .stack > img, .stack > img { aspect-ratio: auto; object-fit: cover; max-width: none; }
-  .stack > .blank { display: grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: 40px; }
+  .stack > .blank { display: grid; place-items: center; background: var(--empty); color: #e5e7eb; font-size: 40px; }
   .stack.small { margin: 0; width: 170px; aspect-ratio: 16 / 9; }
   .stack.small > * { border-radius: 8px; border-width: 1.5px; font-size: 22px; }
   .empty { color: var(--muted); font-size: 20px; padding: 30px 4px; line-height: 1.5; }
 
   /* Bottom bar: one row that runs off the right edge and scrolls sideways, never wraps.
-     Left to right: Home and section buttons, then (inside a payload) the breadcrumb and that payload's categories. */
+     Centered: the section buttons (S&R first, no Home button), then (inside a payload) the breadcrumb and that payload's categories. */
   nav#crumbs { display: flex; align-items: center; flex-wrap: nowrap; gap: 28px; padding: 10px 28px; background: var(--panel);
     border-top: 1px solid var(--panel-2); font-size: 20px; min-height: 64px; flex: none; white-space: nowrap;
     overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
   nav#crumbs::-webkit-scrollbar { display: none; }
   nav#crumbs > * { flex: none; }
+  /* Centered in the bar. Auto margins (not justify-content) so a row wider than the screen still scrolls from its first button. */
+  nav#crumbs > :first-child { margin-left: auto; }
+  nav#crumbs > :last-child { margin-right: auto; }
   /* Discreet buttons: plain text with no pill or outline, spaced well apart. The current one is lit in the accent colour. */
   nav#crumbs .menu, nav#crumbs .trail, nav#crumbs .cats { display: flex; align-items: center; gap: 22px; flex: none; }
   nav#crumbs .trail { gap: 10px; }
