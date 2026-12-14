@@ -8,7 +8,7 @@ A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, 
 |---|---|
 | `index.html` | Page layout and styles |
 | `app.js` | Navigation, breadcrumbs, upload, on-device video storage (IndexedDB), playback, lock, idle reset |
-| `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Kinetic), payload names, images and categories |
+| `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Kinetic, Platform Overview), payload names, images and categories |
 | `sw.js` | Service worker that keeps the app working offline. When the iPad is online it always loads the newest files, so changes show on the next open. Bump `VERSION` after any change |
 | `manifest.webmanifest`, `icons/` | Home Screen name and icon |
 | `images/` | Payload images (placeholders now) |
@@ -59,4 +59,5 @@ Keep the iPad on its charger while it is on display.
 
 ## Changing content
 
+- A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu: tapping it plays its first video. Remove the flag to bring the menu back.
 - Edit `config.js` (names, categories, image paths), drop new images in `images/`, add any new image paths to the `SHELL` list in `sw.js`, bump `VERSION` in `sw.js`, and re-upload the folder. Already-loaded videos stay on the iPad as long as payload and category `id`s are unchanged.
