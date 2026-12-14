@@ -73,6 +73,8 @@
     const view = $("#view"); view.replaceChildren();
     const p = payload(state.payloadId), c = category(p, state.categoryId);
     if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
+    // Home and a category's clips are one sideways row: those screens never move up or down.
+    view.classList.toggle("sideways", !p || !!c);
     renderCrumbs($("#crumbs"), p, c, null);
   }
 

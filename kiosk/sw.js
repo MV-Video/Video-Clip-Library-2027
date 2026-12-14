@@ -1,12 +1,14 @@
 // Service worker: caches the app shell so the kiosk opens with no network.
 // Videos are NOT cached here; they live in IndexedDB on the device.
 // Bump VERSION whenever you change any file, so iPads pick up the update.
-const VERSION = "kiosk-v10";
+const VERSION = "kiosk-v12";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png",
   "./images/payload-1.svg", "./images/payload-2.svg", "./images/payload-3.svg",
-  "./images/payload-4.svg", "./images/payload-5.svg", "./images/payload-6.svg"
+  "./images/payload-4.svg", "./images/payload-5.svg", "./images/payload-6.svg",
+  "./images/payload-7.svg", "./images/payload-8.svg", "./images/payload-9.svg",
+  "./images/payload-10.svg", "./images/payload-11.svg", "./images/payload-12.svg"
 ];
 
 self.addEventListener("install", (e) => {
