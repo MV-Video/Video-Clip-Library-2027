@@ -388,9 +388,21 @@
        and the bottom bar sits lower, using half of the home-indicator space below it. */
     header { padding-top: calc(16px + env(safe-area-inset-top)); }
     nav#crumbs { padding-bottom: calc(2px + env(safe-area-inset-bottom) * .5); }
+    /* Bar lower still: it reaches the bottom edge of the screen (the page keeps a gap there for the home indicator;
+       the bar now fills it), and the buttons sit just above the very bottom. */
+    nav#crumbs { padding-top: 2px; margin-bottom: calc(-1 * env(safe-area-inset-bottom)); padding-bottom: max(8px, calc(env(safe-area-inset-bottom) - 20px)); }
     /* Portrait phone: two rows of tiles in each category (1 2 / 3, 1 2 3 / 4 5...), still scrolling sideways.
        app.js sets --cols on each group to half its tiles, rounded up. Turned sideways the phone goes back to one row. */
     .home-row .group-cards { display: grid; grid-auto-flow: row; grid-template-columns: repeat(var(--cols, 1), var(--phone-card)); }
+  }
+  /* Phones held upright: the rows of tiles sit centered between the header and the bottom bar. */
+  @media (max-width: 600px) {
+    main.sideways { display: flex; flex-direction: column; justify-content: center; }
+  }
+  /* Taller phones held upright (iPhone 12 and later, 17 included): three rows of tiles, the same size as two rows,
+     since they fit without shrinking. Shorter phones keep two rows. */
+  @media (max-width: 600px) and (min-height: 800px) {
+    .home-row .group-cards { grid-template-columns: repeat(var(--cols3, 1), var(--phone-card)); }
   }
   @media (max-height: 500px) and (orientation: landscape) {
     /* Tile picture height = screen height minus the header, group title, tile text and bottom bar. */
