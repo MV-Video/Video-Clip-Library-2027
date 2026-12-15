@@ -143,6 +143,8 @@
   .home-row { align-items: flex-start; }
   .home-row .group { flex: none; display: flex; flex-direction: column; }
   .home-row .group + .group { padding-left: 22px; border-left: 1px solid var(--panel-2); }
+  .home-row .add-group { flex: none; display: flex; flex-direction: column; padding-left: 22px; border-left: 1px solid var(--panel-2); }
+  .card.add-card .label { color: var(--accent); }
   .home-row .group-cards { display: flex; gap: 22px; }
   .home-row .group-cards > .card { flex: 0 0 clamp(173px, 21.6vw, 245px); width: clamp(173px, 21.6vw, 245px); min-width: 0; scroll-snap-align: start; scroll-margin-left: 28px; }
   .section-h { color: var(--text); font-size: 26px; margin: 6px 0 14px; }
@@ -309,7 +311,7 @@
     .admin button.icon svg { width: 20px; height: 20px; }
     main { padding: 6px 16px 10px; }
     .strip { gap: 14px; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; }
-    .home-row .group + .group { padding-left: 14px; }
+    .home-row .group + .group, .home-row .add-group { padding-left: 14px; }
     .home-row .group-cards { gap: 14px; }
     .home-row .group-cards > .card, .strip > .card { flex-basis: var(--phone-card); width: var(--phone-card); scroll-margin-left: 16px; }
     .strip.clips > .card { flex-basis: calc(var(--phone-card) * 1.15); }
