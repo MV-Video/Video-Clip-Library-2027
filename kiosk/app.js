@@ -16,6 +16,14 @@
       CFG.payloads.push({ id: `cus-${c.id}`, name: c.name || "New category", description: "", section: c.id, direct: true, inline: true,
         categories: [{ id: "overview", name: "Overview" }] });
     }
+    // Every category can grow past its first tiles. A category made of fixed objects (S&R, Medical...) gets a hidden
+    // "more" place after them: once its objects all have videos, one more empty tile appears, and so on.
+    for (const sec of CFG.sections) {
+      const ps = CFG.payloads.filter((p) => p.section === sec.id);
+      if (ps.length && !ps.some((p) => p.inline))
+        CFG.payloads.push({ id: `more-${sec.id}`, name: sec.name, description: "", section: sec.id, direct: true, inline: true, extra: true,
+          categories: [{ id: "overview", name: "Overview" }] });
+    }
   })();
   // What this device is, for messages such as "Changes apply to this iPhone only".
   const DEVICE = (() => {
@@ -183,7 +191,7 @@
         if (p.inline) {
           const vs = vidsFor(p.id);
           for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], v.title, null, subOf(v), isRestricted(v) ? null : () => play(v)));
-          for (let i = vs.length; i < MIN_SLOTS; i++) {
+          for (let i = vs.length; i < inlineTiles(p); i++) {
             const n = ++num;
             cards.append(objCard(n, [], `Video ${n}`, null, "0 videos", () => openEntry(null, p.id, p.categories[0].id, i + 1), true));
           }
@@ -199,12 +207,30 @@
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
       row.append(el("section", { class: "group", id: `sec-${s.id}` }, el("h2", { class: "section-h" }, s.name), cards));
     }
+    // One "+ Add Video" tile at the far right end: a new video for any category, chosen on its video screen.
+    const addCard = el("button", { class: "card obj add-card", type: "button", onclick: () => openEntry(null, null, null, null) },
+      emptyPic(null), el("div", { class: "label" }, "+ Add Video"), el("div", { class: "sub" }, "Any category"));
+    row.append(el("section", { class: "add-group" }, el("h2", { class: "section-h" }, "\u00a0"), el("div", { class: "group-cards" }, addCard)));
     row.addEventListener("scroll", (e) => { homeX = row.scrollLeft; spySection(e); }, { passive: true });
     view.append(row);
     // Coming back from a video or a video entry, Home opens on the same group it showed before, not the start.
     if (homeX) { row.scrollLeft = homeX; jumping = Date.now(); markSectionAt(row); }
   }
   let homeX = 0;
+  // How many tiles an inline place shows. A category of its own (Airframe, or one added in Settings) starts with three
+  // tiles; a category's "more" place shows only its videos. More videos are added with the one "+ Add Video" tile at
+  // the far right end of the row.
+  function inlineTiles(p) {
+    const n = vidsFor(p.id).length;
+    return p.extra ? n : Math.max(MIN_SLOTS, n);
+  }
+  // Where a new video goes in a category: its first empty tile, or after its last video.
+  function nextFree(secId) {
+    const f = fixedOf(secId), i = f.findIndex((q) => !vidsFor(q.id).length);
+    if (i >= 0) return i + 1;
+    const ip = inlineOf(secId);
+    return f.length + (ip ? vidsFor(ip.id).length : 0) + 1;
+  }
 
   // The gray picture every object shows until it has a video: a square in a circle, with a + in the square when
   // a video can be added (unlocked), and the object's number under it. All the same plain mid-tone gray.
@@ -249,6 +275,9 @@
     if (row) row.scrollTo({ left: g ? g.offsetLeft - row.offsetLeft - 28 : 0, behavior: "smooth" });
     markSection(sectionId || firstSection());
   }
+  // The section lit in the bottom bar (the one on screen).
+  const currentSection = () => { const b = document.querySelector("#crumbs .menu .chip.on"); const id = b && b.dataset.sec;
+    return homeSections().some((x) => x.id === id) ? id : firstSection(); };
   function markSection(id) {
     document.querySelectorAll("#crumbs .menu .chip").forEach((b) => {
       const on = b.dataset.sec === id;
@@ -556,24 +585,30 @@
   // A section with one "inline" payload (Airframe) keeps its videos in order inside that payload;
   // every other section has one object per payload, each holding one video.
   const secPayloads = (secId) => CFG.payloads.filter((p) => (p.section || "more") === secId);
-  const inlineOf = (secId) => { const ps = secPayloads(secId); return ps.length === 1 && ps[0].inline ? ps[0] : null; };
-  const secCount = (secId) => { const ip = inlineOf(secId); return ip ? Math.max(MIN_SLOTS, vidsFor(ip.id).length) : secPayloads(secId).length; };
+  // A section is its fixed objects (one video each) followed by its inline place, which holds any number of videos.
+  const fixedOf = (secId) => secPayloads(secId).filter((p) => !p.inline);
+  const inlineOf = (secId) => secPayloads(secId).find((p) => p.inline) || null;
+  const secCount = (secId) => { const ip = inlineOf(secId), f = fixedOf(secId).length, n = ip ? vidsFor(ip.id).length : 0; return f ? f + n : Math.max(MIN_SLOTS, n); };
   function placeOf(v, pid, slot) {
     const p = payload(v ? v.payloadId : pid), sec = (p && p.section) || "more";
     if (p && p.inline) {
+      const f = fixedOf(sec).length;
       const sibs = videos.filter((x) => x.payloadId === p.id).sort(byPlace);
-      return { section: sec, order: v ? (sibs.indexOf(v) + 1 || sibs.length + 1) : (slot || sibs.length + 1) };
+      return { section: sec, order: f + (v ? (sibs.indexOf(v) + 1 || sibs.length + 1) : (slot || sibs.length + 1)) };
     }
-    return { section: sec, order: secPayloads(sec).indexOf(p) + 1 || 1 };
+    return { section: sec, order: fixedOf(sec).indexOf(p) + 1 || 1 };
   }
   function openEntry(v, pid, cid, slot) {
     if (document.body.classList.contains("locked")) return;
-    const { section, order } = placeOf(v, pid, slot);
+    // From the "+ Add Video" tile: the category on screen, at its first empty tile (or after its last video).
+    const anyCat = !v && !pid;
+    let { section, order } = anyCat ? { section: currentSection(), order: 0 } : placeOf(v, pid, slot);
+    if (anyCat) order = nextFree(section);
     entry = v
       ? { v, file: null, title: v.title, description: v.description || "", section, order, show: !v.hidden, del: false,
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }
       : { v: null, file: null, title: "", description: "", section, order, show: true, del: false,
-          thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: homeNumber(pid, slot) };
+          thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: anyCat ? null : homeNumber(pid, slot), anyCat };
     renderEntry();
     $("#entryDlg").showModal();
   }
@@ -581,24 +616,28 @@
   function homeNumber(pid, slot) {
     let n = 0;
     for (const s of homeSections()) for (const p of s.payloads) {
-      if (p.inline) { const k = Math.max(MIN_SLOTS, vidsFor(p.id).length); if (p.id === pid) return n + (slot || 1); n += k; }
+      if (p.inline) { const k = inlineTiles(p); if (p.id === pid) return n + (slot || 1); n += k; }
       else { n++; if (p.id === pid) return n; }
     }
     return slot || 1;
   }
   function renderEntry() {
     const d = entry, body = $("#entryBody");
-    $("#entryHead").textContent = d.v ? d.v.title : `Video ${d.slot}: new video`;
+    $("#entryHead").textContent = d.v ? d.v.title : d.slot ? `Video ${d.slot}: new video` : "New video";
     const field = (label, input) => el("label", { class: "e-field" }, el("span", {}, label), input);
     const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
     title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
     const place = el("select", {});
     place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.name)));
     place.value = d.section;
-    place.addEventListener("change", () => { d.section = place.value; order.max = secCount(d.section) + (inlineOf(d.section) ? 1 : 0); });
+    place.addEventListener("change", () => {
+      d.section = place.value; order.max = secCount(d.section) + 1;
+      // A new video goes to the chosen category's first empty tile, or after its last video.
+      if (!d.v) { d.order = nextFree(d.section); order.value = d.order; }
+    });
     const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)" });
     desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
-    const order = el("input", { type: "number", min: "1", max: String(secCount(d.section) + (inlineOf(d.section) ? 1 : 0)), step: "1", inputmode: "numeric" });
+    const order = el("input", { type: "number", min: "1", max: String(secCount(d.section) + 1), step: "1", inputmode: "numeric" });
     order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
     const show = el("input", { type: "checkbox", "aria-label": "Show this video" }); show.checked = d.show;
     const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
@@ -678,9 +717,9 @@
   }
   // Which payload and category a saved entry goes to, from the Category (section) and Order chosen.
   function entryTarget(d) {
-    const ip = inlineOf(d.section);
-    if (ip) return { payloadId: ip.id, categoryId: d.v && d.v.payloadId === ip.id ? d.v.categoryId : ip.categories[0].id, pos: d.order };
-    const ps = secPayloads(d.section);
+    const ip = inlineOf(d.section), ps = fixedOf(d.section);
+    if (ip && (Number.isFinite(d.order) ? d.order : 1) > ps.length)
+      return { payloadId: ip.id, categoryId: d.v && d.v.payloadId === ip.id ? d.v.categoryId : ip.categories[0].id, pos: d.order - ps.length };
     if (!ps.length) return { error: "That category has no video objects." };
     const n = Math.min(Math.max(Number.isFinite(d.order) ? d.order : 1, 1), ps.length), tp = ps[n - 1];
     const sameObj = d.v && d.v.payloadId === tp.id;
@@ -778,7 +817,8 @@
     const body = $("#settingsBody"); body.replaceChildren();
     body.append(el("h4", {}, "Categories"),
       el("p", { class: "s-hint" }, "These are the groups on the main screen and the choices in each video's Category list. " +
-        "A new category gets three empty tiles. Restricted: every video in that category shows a red circle with a line through it and will not play " +
+        "Categories and Restricted checkboxes are saved on each device separately, so set them up on every device that needs them. " +
+        "Restricted: every video in that category shows a red circle with a line through it and will not play " +
         "(to change one of those videos, untick Restricted, edit the video, then tick it again). A category can be removed once it has no videos."));
     const list = el("div", { class: "cat-list" });
     for (const d of draft.cats) {
