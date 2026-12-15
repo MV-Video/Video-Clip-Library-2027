@@ -662,7 +662,7 @@
     return out;
   }
   async function saveEntry() {
-    const d = entry, btns = [$("#entrySave"), $("#entrySave2")], note = $("#entryBody .e-note");
+    const d = entry, btns = [$("#entrySave")], note = $("#entryBody .e-note");
     if (!d.v && !d.file) { note.textContent = "Choose a video file first."; return; }
     btns.forEach((b) => { b.disabled = true; });
     try {
@@ -708,7 +708,6 @@
     const again = $("#view .home-row"); if (again && x) again.scrollLeft = x;
   }
   $("#entrySave").addEventListener("click", saveEntry);
-  $("#entrySave2").addEventListener("click", saveEntry);
   $("#entryCancel").addEventListener("click", closeEntry);
   $("#entryBack").addEventListener("click", closeEntry);
   $("#entryDlg").addEventListener("cancel", (e) => { e.preventDefault(); closeEntry(); });
