@@ -395,7 +395,12 @@
        app.js sets --cols on each group to half its tiles, rounded up. Turned sideways the phone goes back to one row. */
     .home-row .group-cards { display: grid; grid-auto-flow: row; grid-template-columns: repeat(var(--cols, 1), var(--phone-card)); }
   }
-  /* Taller phones held upright (iPhone 12 and later, 17 included): three rows of tiles (1 2 / 3 4 / 5...). */
+  /* Phones held upright: the rows of tiles sit centered between the header and the bottom bar. */
+  @media (max-width: 600px) {
+    main.sideways { display: flex; flex-direction: column; justify-content: center; }
+  }
+  /* Taller phones held upright (iPhone 12 and later, 17 included): three rows of tiles, the same size as two rows,
+     since they fit without shrinking. Shorter phones keep two rows. */
   @media (max-width: 600px) and (min-height: 800px) {
     .home-row .group-cards { grid-template-columns: repeat(var(--cols3, 1), var(--phone-card)); }
   }
