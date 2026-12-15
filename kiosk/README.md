@@ -43,7 +43,7 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - change its **category** (it can move to another payload too),
 - **rename** its title and give it a short **description** (shown under the title on the clip's card),
 - set its **order** number within its category (1 plays/shows first; a tie goes to the one you just renumbered),
-- set the **Hidden / Visible** switch to **Hidden** to take it off the kiosk (every video starts **Visible**). A hidden video does not appear or play on any screen visitors see, but is kept and listed under **Hidden videos** in Settings; tap **Open** there and switch it back to **Visible**,
+- tap **Hide** to take it off the kiosk (every video starts shown; the button then reads **Unhide**). A hidden video does not appear or play on any screen visitors see, but is kept and listed under **Hidden videos** in Settings; tap **Open** there, then **Unhide**,
 - **Change** its thumbnail to a picture from the Photo Library (or Files). The picture is trimmed to fit the 16:9 tile. **First frame** puts back the video's own thumbnail, which is its first frame,
 - **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
 
@@ -79,7 +79,7 @@ Keep the iPad on its charger while it is on display.
 
 - Every category shows three places: its videos first, then dashed "empty slots" (Video 1, Video 2, Video 3) until there are three. Each card is one video: a video card plays it, and an empty slot never plays. While unlocked, tapping an empty slot opens a new entry for that one video; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
 - Airframe (`inline: true` in `config.js`) shows its three places right on Home, with no card to tap first.
-- **Video entry**: every video has the same fields: Title, Category, Description, Order, Visibility (Hidden / Visible), Thumbnail and (for a stored video) Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
+- **Video entry**: every video has the same fields: Title, Category, Description, Order, Hide / Unhide, Thumbnail and (for a stored video) Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
 - Every screen below Home has a **‹ Back** button at the top left, and the player has **‹ Back** at the top left too.
 - Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
 
