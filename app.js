@@ -3,21 +3,24 @@
   "use strict";
   const CFG = window.KIOSK_CONFIG;
   // Categories added or removed in Settings, saved on this device only. An added category works like Airframe:
-  // its videos sit right on Home, with empty slots up to three. A category can only be removed once it has no videos.
-  const CUSTOM_KEY = "kioskCustomSections", REMOVED_KEY = "kioskRemovedSections";
+  // its videos sit right on Home, with empty slots up to three. A hidden category (Hide in Settings) is left off the main
+  // screen and the bottom bar; its videos are kept and it comes back with Unhide.
+  const CUSTOM_KEY = "kioskCustomSections", REMOVED_KEY = "kioskRemovedSections", HIDDEN_KEY = "kioskHiddenSections";
   const readList = (k) => { try { const a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : []; } catch { return []; } };
   (function applyCategoryEdits() {
-    const removed = new Set(readList(REMOVED_KEY));
-    CFG.sections = (CFG.sections || []).filter((sec) => !removed.has(sec.id));
-    CFG.payloads = CFG.payloads.filter((p) => !removed.has(p.section));
+    // Categories removed by an earlier version become hidden ones, so they can be brought back.
+    const hidden = new Set([...readList(HIDDEN_KEY), ...readList(REMOVED_KEY)]);
+    if (readList(REMOVED_KEY).length) { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])); localStorage.removeItem(REMOVED_KEY); }
+    CFG.sections = CFG.sections || [];
     for (const c of readList(CUSTOM_KEY)) {
-      if (!c || !c.id || removed.has(c.id) || CFG.sections.some((x) => x.id === c.id)) continue;
+      if (!c || !c.id || CFG.sections.some((x) => x.id === c.id)) continue;
       CFG.sections.push({ id: c.id, name: c.name || "New category", custom: true });
       CFG.payloads.push({ id: `cus-${c.id}`, name: c.name || "New category", description: "", section: c.id, direct: true, inline: true,
         categories: [{ id: "overview", name: "Overview" }] });
     }
     // Every category can grow past its first tiles. A category made of fixed objects (S&R, Medical...) gets a hidden
     // "more" place after them: once its objects all have videos, one more empty tile appears, and so on.
+    for (const sec of CFG.sections) sec.hidden = hidden.has(sec.id);
     for (const sec of CFG.sections) {
       const ps = CFG.payloads.filter((p) => p.section === sec.id);
       if (ps.length && !ps.some((p) => p.inline))
@@ -176,6 +179,8 @@
     if (rest.length) secs.push({ id: "more", name: secs.length ? "More" : "Choose a payload", payloads: rest });
     return secs;
   }
+  // The sections visitors see: every section except hidden ones.
+  const shownSections = () => homeSections().filter((sec) => !sec.hidden);
 
   // Home is one row of payload squares that runs off the right edge and scrolls sideways.
   // Each section (S&R, Medical...) is a group in that row, with its name above its squares.
@@ -183,7 +188,7 @@
     const row = el("div", { class: "strip home-row" });
     // Every object on Home is numbered in order across the whole row: 1, 2, 3... (12 with the standard set).
     let num = 0;
-    for (const s of homeSections()) {
+    for (const s of shownSections()) {
       const cards = el("div", { class: "group-cards" });
       for (const p of s.payloads) {
         // An "inline" payload (Airframe) has no card of its own: its videos and empty slots sit right on Home,
@@ -265,7 +270,7 @@
 
   // Bottom menu: one button per section (no Home button); each slides the row to that section.
   // The first section is lit at the start of the row.
-  const firstSection = () => (homeSections()[0] || {}).id;
+  const firstSection = () => (shownSections()[0] || {}).id;
   function jumpTo(sectionId) {
     closePlayer();
     if (state.payloadId) go({});
@@ -277,7 +282,7 @@
   }
   // The section lit in the bottom bar (the one on screen).
   const currentSection = () => { const b = document.querySelector("#crumbs .menu .chip.on"); const id = b && b.dataset.sec;
-    return homeSections().some((x) => x.id === id) ? id : firstSection(); };
+    return shownSections().some((x) => x.id === id) ? id : firstSection(); };
   function markSection(id) {
     document.querySelectorAll("#crumbs .menu .chip").forEach((b) => {
       const on = b.dataset.sec === id;
@@ -398,7 +403,7 @@
     const menu = el("div", { class: "menu" });
     const btn = (id, label) => el("button", { class: "chip", type: "button", "data-sec": id, onclick: () => jumpTo(id) }, label);
     // A light gray line between every pair of buttons.
-    for (const s of homeSections()) if (s.id !== "more" || (CFG.sections || []).length) {
+    for (const s of shownSections()) if (s.id !== "more" || (CFG.sections || []).length) {
       if (menu.childElementCount) menu.append(el("span", { class: "bar", "aria-hidden": "true" }));
       menu.append(btn(s.id, s.name));
     }
@@ -615,7 +620,7 @@
   // The object's number on Home (1-15), for the heading of a new entry.
   function homeNumber(pid, slot) {
     let n = 0;
-    for (const s of homeSections()) for (const p of s.payloads) {
+    for (const s of shownSections()) for (const p of s.payloads) {
       if (p.inline) { const k = inlineTiles(p); if (p.id === pid) return n + (slot || 1); n += k; }
       else { n++; if (p.id === pid) return n; }
     }
@@ -628,7 +633,7 @@
     const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
     title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
     const place = el("select", {});
-    place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.name)));
+    place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.hidden ? `${sec.name} (hidden)` : sec.name)));
     place.value = d.section;
     place.addEventListener("change", () => {
       d.section = place.value; order.max = secCount(d.section) + 1;
@@ -805,7 +810,7 @@
       videos: [],
       desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
       cats: (CFG.sections || []).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
-        restricted: !!r[sec.id], removed: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
+        restricted: !!r[sec.id], hidden: !!sec.hidden, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
     $("#settingsDevice").textContent = DEVICE;
     renderSettings(); showStorage();
@@ -819,25 +824,25 @@
       el("p", { class: "s-hint" }, "These are the groups on the main screen and the choices in each video's Category list. " +
         "Categories and Restricted checkboxes are saved on each device separately, so set them up on every device that needs them. " +
         "Restricted: every video in that category shows a red circle with a line through it and will not play " +
-        "(to change one of those videos, untick Restricted, edit the video, then tick it again). A category can be removed once it has no videos."));
+        "(to change one of those videos, untick Restricted, edit the video, then tick it again). " +
+        "Hide takes a category off the main screen and the bottom bar without deleting its videos; Unhide brings it back."));
     const list = el("div", { class: "cat-list" });
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
       name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
       const cb = el("input", { type: "checkbox" }); cb.checked = d.restricted;
       cb.addEventListener("change", () => { d.restricted = cb.checked; });
-      const rm = el("button", { type: "button", class: "s-del" }, d.removed ? "Undo" : "Remove");
-      if (d.count) { rm.disabled = true; rm.title = "Delete its videos first"; }
-      rm.addEventListener("click", () => { d.removed = !d.removed; renderSettings(); });
-      const row = el("div", { class: "cat-row" + (d.removed ? " del" : "") }, name,
+      // Hide leaves the category off the main screen and the bottom bar; Unhide brings it back. Its videos are kept.
+      const hide = el("button", { type: "button", class: "cat-hide" + (d.hidden ? " on" : "") }, d.hidden ? "Unhide" : "Hide");
+      hide.addEventListener("click", () => { d.hidden = !d.hidden; renderSettings(); });
+      const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") }, name,
         el("label", { class: "restr-item" }, cb, el("span", {}, "Restricted")),
-        el("span", { class: "cat-count" }, d.removed ? "Removed on Save" : d.count === 1 ? "1 video" : `${d.count} videos`), rm);
-      name.disabled = cb.disabled = d.removed;
+        el("span", { class: "cat-count" }, d.hidden ? "Hidden" : d.count === 1 ? "1 video" : `${d.count} videos`), hide);
       list.append(row);
     }
     const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
     add.addEventListener("click", () => {
-      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, removed: false, count: 0, fresh: true });
+      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, hidden: false, count: 0, fresh: true });
       renderSettings();
       const inputs = body.querySelectorAll(".cat-row input[type=text]"); inputs[inputs.length - 1].focus();
     });
@@ -872,8 +877,8 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
-      // Categories: names, added, removed and Restricted. The page reloads so every screen picks them up.
-      const keep = draft.cats.filter((d) => !d.removed && !(d.fresh && !d.name.trim()));
+      // Categories: names, added, hidden and Restricted. The page reloads so every screen picks them up.
+      const keep = draft.cats.filter((d) => !(d.fresh && !d.name.trim()));
       const names = {}, restr = {};
       for (const d of keep) {
         if (!d.custom && d.name.trim() && d.name.trim() !== d.base) names[d.id] = d.name.trim();
@@ -882,9 +887,7 @@
       localStorage.setItem(SEC_KEY, JSON.stringify(names));
       localStorage.setItem(RESTR_KEY, JSON.stringify(restr));
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(keep.filter((d) => d.custom).map((d) => ({ id: d.id, name: d.name.trim() || "New category" }))));
-      const gone = new Set(readList(REMOVED_KEY));
-      for (const d of draft.cats) if (d.removed && !d.custom) gone.add(d.id);
-      localStorage.setItem(REMOVED_KEY, JSON.stringify([...gone]));
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(keep.filter((d) => d.hidden).map((d) => d.id)));
       draft = null;
       $("#settingsDlg").close();
       location.reload();
