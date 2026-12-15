@@ -198,6 +198,7 @@
   #settingsDlg .s-head { padding: 22px 26px 6px; }
   #settingsDlg .s-head h3 { margin: 0 0 4px; }
   #settingsDlg .s-head p { margin: 0; color: var(--muted); font-size: 15px; }
+  #settingsDlg .s-device { color: var(--text); }
   #settingsDlg .s-body { flex: 1; overflow-y: auto; padding: 4px 26px 10px; -webkit-overflow-scrolling: touch; }
   #settingsDlg .actions { margin: 0; padding: 14px 26px 20px; border-top: 1px solid var(--panel-2); }
   #settingsDlg h4 { margin: 22px 0 8px; font-size: 17px; color: var(--accent); font-weight: 600; }
@@ -464,7 +465,7 @@
   <dialog id="settingsDlg">
     <div class="s-head">
       <h3>Settings</h3>
-      <p>Changes apply to this iPad only. Nothing changes until you tap Save.</p>
+      <p>This device: <b id="settingsDevice" class="s-device">iPad</b>. Each iPad, tablet or iPhone keeps its own settings, so changes here apply to this one only. Nothing changes until you tap Save.</p>
     </div>
     <div class="s-body" id="settingsBody"></div>
     <div class="actions">

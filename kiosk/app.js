@@ -17,6 +17,14 @@
         categories: [{ id: "overview", name: "Overview" }] });
     }
   })();
+  // What this device is, for messages such as "Changes apply to this iPhone only".
+  const DEVICE = (() => {
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPod/.test(ua)) return "iPhone";
+    if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/Android/.test(ua)) return /Mobile/.test(ua) ? "phone" : "tablet";
+    return "device";
+  })();
   const IDLE_MS = 120000;          // return to Home after 2 minutes with no touches
 
   const $ = (s) => document.querySelector(s);
@@ -649,7 +657,7 @@
     });
     showFile(); showPic();
     const del = el("button", { type: "button", class: "s-del" }, "Delete");
-    const gone = el("div", { class: "e-gone" }, "This video is deleted from this iPad when you tap Save.");
+    const gone = el("div", { class: "e-gone" }, `This video is deleted from this ${DEVICE} when you tap Save.`);
     const sync = () => {
       del.textContent = d.del ? "Undo delete" : "Delete";
       gone.hidden = !d.del;
@@ -699,7 +707,7 @@
     btns.forEach((b) => { b.disabled = true; });
     try {
       if (d.v && d.del) {
-        if (!confirm(`Delete "${d.v.title}" from this iPad? This cannot be undone.`)) return;
+        if (!confirm(`Delete "${d.v.title}" from this ${DEVICE}? This cannot be undone.`)) return;
         await deleteVideo(d.v.id);
       } else {
         const target = entryTarget(d);
@@ -760,6 +768,7 @@
       cats: (CFG.sections || []).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
         restricted: !!r[sec.id], removed: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
+    $("#settingsDevice").textContent = DEVICE;
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
     $("#settingsDlg").showModal();
@@ -802,7 +811,7 @@
       const groups = {};
       for (const d of draft.videos) if (!d.del) (groups[d.place] ||= []).push(d);
       const removed = draft.videos.filter((d) => d.del);
-      if (removed.length && !confirm(`Delete ${removed.length === 1 ? `"${removed[0].v.title}"` : `${removed.length} videos`} from this iPad? This cannot be undone.`)) return;
+      if (removed.length && !confirm(`Delete ${removed.length === 1 ? `"${removed[0].v.title}"` : `${removed.length} videos`} from this ${DEVICE}? This cannot be undone.`)) return;
       const out = [];
       for (const list of Object.values(groups)) {
         list.map((d, i) => ({ d, i, n: Number.isFinite(d.order) ? d.order : Infinity, moved: d.order !== d.startOrder || placeKey(d.v) !== d.place }))
