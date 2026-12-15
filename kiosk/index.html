@@ -384,6 +384,13 @@
     nav#crumbs .menu { gap: 5px; }
     nav#crumbs button.chip { font-size: 12.5px; padding: 8px 2px; }
     nav#crumbs .menu .bar { width: 1.5px; height: 16px; }
+    /* Portrait phone: the header sits a little lower so the logo and title clear the status bar and camera,
+       and the bottom bar sits lower, using half of the home-indicator space below it. */
+    header { padding-top: calc(16px + env(safe-area-inset-top)); }
+    nav#crumbs { padding-bottom: calc(2px + env(safe-area-inset-bottom) * .5); }
+    /* Portrait phone: two rows of tiles in each category (1 2 / 3, 1 2 3 / 4 5...), still scrolling sideways.
+       app.js sets --cols on each group to half its tiles, rounded up. Turned sideways the phone goes back to one row. */
+    .home-row .group-cards { display: grid; grid-auto-flow: row; grid-template-columns: repeat(var(--cols, 1), var(--phone-card)); }
   }
   @media (max-height: 500px) and (orientation: landscape) {
     /* Tile picture height = screen height minus the header, group title, tile text and bottom bar. */
