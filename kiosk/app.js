@@ -93,7 +93,7 @@
   const payload = (id) => CFG.payloads.find((p) => p.id === id);
   const category = (p, id) => p && p.categories.find((c) => c.id === id);
   // Videos visitors can see, in display order: by the payload's category order, then the order set in Settings,
-  // then by title. Videos switched off in Settings (hidden: true) never show or play anywhere.
+  // then by title. Videos switched to Hidden (hidden: true) never show or play on the kiosk; Settings lists them under Hidden videos.
   // Older videos have no "order" yet; they sort after numbered ones, by title, as before.
   const ord = (v) => (Number.isFinite(v.order) ? v.order : Infinity);
   const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
@@ -588,7 +588,7 @@
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
   /* ---------- Video entry ---------- */
-  // One video at a time, with the standard fields every video has: Title, Category, Description, Order, Show,
+  // One video at a time, with the standard fields every video has: Title, Category, Description, Order, Visibility,
   // Thumbnail and (for a stored video) Delete. Empty slots open a new entry with the same fields plus the file to add.
   // Nothing is stored until Save. Back and Cancel throw the edit away. The record written is the same shape Settings
   // writes, so nothing about how videos are stored on the iPad changes.
@@ -652,9 +652,11 @@
     desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
     const order = el("input", { type: "number", min: "1", max: String(secCount(d.section) + 1), step: "1", inputmode: "numeric" });
     order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
-    const show = el("input", { type: "checkbox", "aria-label": "Show this video" }); show.checked = d.show;
-    const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
-    show.addEventListener("change", () => { d.show = show.checked; showLbl.textContent = d.show ? "Shown" : "Hidden"; });
+    // Visible (the default) or Hidden. A hidden video stays on this device but is left off every screen visitors see;
+    // it is listed under Hidden videos in Settings, which opens this same screen to switch it back to Visible.
+    const visHint = el("div", { class: "e-vishint" }, "Hidden: kept on this device but not shown on Home. To find it again, open Settings (the gear) > Hidden videos.");
+    const vis = visToggle(d.show, "Visible or hidden", (on) => { d.show = on; visHint.hidden = on; });
+    const show = vis.inp; visHint.hidden = d.show;
     // Video file: a new entry picks one; a stored video shows its size and length.
     const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
     const fileInfo = el("span", { class: "e-info" });
@@ -723,9 +725,9 @@
           changePic, resetPic)),
       field("Title", title), field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, field("Order", order),
-        el("label", { class: "show e-show" }, el("span", { class: "e-lbl" }, "Show"), el("span", { class: "switch" }, show, el("span")), showLbl),
+        el("div", { class: "e-show" }, el("span", { class: "e-lbl" }, "Visibility"), vis.wrap),
         d.v ? del : null),
-      gone, note);
+      visHint, gone, note);
     sync();
   }
   // Which payload and category a saved entry goes to, from the Category (section) and Order chosen.
@@ -736,9 +738,12 @@
     if (!ps.length) return { error: "That category has no video objects." };
     const n = Math.min(Math.max(Number.isFinite(d.order) ? d.order : 1, 1), ps.length), tp = ps[n - 1];
     const sameObj = d.v && d.v.payloadId === tp.id;
-    const other = vidsFor(tp.id).find((x) => !d.v || x.id !== d.v.id);
+    // A hidden video still holds its object, so a new video can't land on top of it unseen.
+    const other = videos.filter((x) => x.payloadId === tp.id).sort(byPlace).find((x) => !d.v || x.id !== d.v.id);
     const name = homeSections().find((x) => x.id === d.section).name;
-    if (other && !sameObj && !d.v) return { error: `Object ${n} in ${name} already has a video ("${other.title}"). Pick another Order, or delete that video first.` };
+    if (other && !sameObj && !d.v) return { error: other.hidden
+      ? `Object ${n} in ${name} already has a hidden video ("${other.title}"). Find it in Settings > Hidden videos, or pick another Order.`
+      : `Object ${n} in ${name} already has a video ("${other.title}"). Pick another Order, or delete that video first.` };
     return { payloadId: tp.id, categoryId: sameObj ? d.v.categoryId : tp.categories[0].id, pos: 1, swap: other && !sameObj ? other : null };
   }
   // Put one record at a place and position; the other videos there are renumbered 1, 2, 3...
@@ -797,6 +802,8 @@
     // Keep Home's sideways row where it was, so a Airframe slot stays in view after Save.
     const row = $("#view .home-row"), x = row ? row.scrollLeft : 0;
     if ($("#player").classList.contains("open")) closePlayer(); else render();
+    // Opened from Settings > Hidden videos: Settings stays open underneath, with its list brought up to date.
+    if (draft && $("#settingsDlg").open) renderSettings();
     const again = $("#view .home-row"); if (again && x) again.scrollLeft = x;
   }
   $("#entrySave").addEventListener("click", saveEntry);
@@ -810,6 +817,16 @@
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
+  // The Hidden / Visible switch, used for a video (its video screen) and for a category (Settings).
+  // Switched on is Visible, the default; switched off is Hidden. The word for the current state is the bright one.
+  function visToggle(visible, label, onChange) {
+    const inp = el("input", { type: "checkbox", role: "switch", "aria-label": label }); inp.checked = visible;
+    const wrap = el("label", { class: "vis" + (visible ? " is-on" : "") },
+      el("span", { class: "vis-word vis-off" }, "Hidden"), el("span", { class: "switch" }, inp, el("span")),
+      el("span", { class: "vis-word vis-on" }, "Visible"));
+    inp.addEventListener("change", () => { wrap.classList.toggle("is-on", inp.checked); onChange(inp.checked); });
+    return { wrap, inp };
+  }
   function openSettings() {
     // Settings holds the categories: add, rename, remove (only when empty) and Restricted.
     // Each video's own details are set on its video screen.
@@ -834,19 +851,18 @@
             "Those Category Titles will be selectable in the Category List when adding a Video.",
             "Categories and Restricted options need to be set and saved on each device.",
             "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
-            "Videos in a Hidden Category are invisible, not deleted, until Unhidden."].map((t) => el("li", {}, t))));
+            "Every Category is Visible by default. A Hidden Category and its videos are left off the Home Screen, not deleted, until switched back to Visible."].map((t) => el("li", {}, t))));
     const list = el("div", { class: "cat-list" });
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
       name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
       const cb = el("input", { type: "checkbox" }); cb.checked = d.restricted;
       cb.addEventListener("change", () => { d.restricted = cb.checked; });
-      // Hide leaves the category off the main screen and the bottom bar; Unhide brings it back. Its videos are kept.
-      const hide = el("button", { type: "button", class: "cat-hide" + (d.hidden ? " on" : "") }, d.hidden ? "Unhide" : "Hide");
-      hide.addEventListener("click", () => { d.hidden = !d.hidden; renderSettings(); });
+      // Hidden leaves the category off the main screen and the bottom bar; Visible brings it back. Its videos are kept.
+      const vis = visToggle(!d.hidden, `${d.name || d.base || "Category"}: visible or hidden`, (on) => { d.hidden = !on; renderSettings(); });
       const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") }, name,
         el("label", { class: "restr-item" }, cb, el("span", {}, "Restricted")),
-        el("span", { class: "cat-count" }, d.hidden ? "Hidden" : d.count === 1 ? "1 video" : `${d.count} videos`), hide);
+        el("span", { class: "cat-count" }, d.count === 1 ? "1 video" : `${d.count} videos`), vis.wrap);
       list.append(row);
     }
     const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
@@ -856,6 +872,16 @@
       const inputs = body.querySelectorAll(".cat-row input[type=text]"); inputs[inputs.length - 1].focus();
     });
     body.append(list, add);
+    // Hidden videos: switched to Hidden on their video screen, so they show nowhere else. Open brings up that screen.
+    const hiddenVids = videos.filter((v) => v.hidden).sort(byPlace);
+    const secName = (v) => { const p = payload(v.payloadId), s = homeSections().find((x) => x.id === ((p && p.section) || "more")); return s ? s.name : ""; };
+    body.append(el("h4", {}, "Hidden videos"),
+      el("p", { class: "s-hint" }, hiddenVids.length
+        ? "These videos are kept on this device but not shown on Home. Tap Open, then switch the video to Visible and tap Save."
+        : "No hidden videos. A video switched to Hidden on its video screen is listed here."),
+      el("div", { class: "hid-list" }, ...hiddenVids.map((v) => el("div", { class: "hid-row" },
+        el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
+        el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
   }
 
   async function saveSettings() {
@@ -909,10 +935,8 @@
     const info = $("#storageInfo"); info.textContent = "";
     if (!(navigator.storage && navigator.storage.estimate)) return;
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-    const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
     const total = videos.reduce((t, v) => t + (v.size || 0), 0);
-    info.textContent = `${videos.length} video${videos.length === 1 ? "" : "s"} (${fmtSize(total)}). Using ${fmtSize(usage)} of about ${fmtSize(quota)} available to this app.` +
-      (persisted ? " Storage is marked persistent." : "");
+    info.textContent = `${videos.length} video${videos.length === 1 ? "" : "s"} (${fmtSize(total)}). Using ${fmtSize(usage)} of about ${fmtSize(quota)} available to this app.`;
   }
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsSave").addEventListener("click", saveSettings);

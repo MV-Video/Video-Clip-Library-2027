@@ -194,7 +194,7 @@
   #status { margin-top: 14px; min-height: 24px; color: var(--accent); font-size: 17px; }
   #settingsDlg .storage { color: var(--muted); font-size: 14px; margin-right: auto; align-self: center; flex: 1 1 260px; line-height: 1.35; }
 
-  /* Settings: every video on this iPad, with its place, title, description, order and show/hide. */
+  /* Settings: categories (name, Restricted, Hidden / Visible) and the list of hidden videos. */
   #settingsDlg { width: min(760px, 96vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
   #settingsDlg[open] { display: flex; }
   #settingsDlg .s-head { padding: 22px 26px 6px; }
@@ -272,14 +272,27 @@
   #entryDlg label.e-field > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 16px; }
   #entryDlg input[type=number] { width: 110px; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); text-align: center; }
   #entryDlg .e-row { display: flex; align-items: flex-end; gap: 28px; }
-  #entryDlg .e-show { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 16px; color: var(--muted); }
+  #entryDlg .e-show { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 0 7px; }
+  #entryDlg .e-vishint { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.35; }
+  #entryDlg .e-vishint[hidden] { display: none; }
+  /* Hidden / Visible switch: the word for the current state is bright, the other one dim. */
+  .vis { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .vis .vis-word { color: var(--muted); opacity: .55; }
+  .vis:not(.is-on) .vis-off { color: var(--text); opacity: 1; }
+  .vis.is-on .vis-on { color: #22c55e; opacity: 1; }
   #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
   /* Settings: the categories, one row each: name, Restricted, video count, Remove. */
   .cat-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
-  .cat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px auto; gap: 14px; align-items: center; }
-  .cat-row.hid > :not(.cat-hide) { opacity: .45; }
-  .cat-row .cat-hide { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 9px 14px; font-size: 15px; font-weight: 600; min-width: 84px; }
-  .cat-row .cat-hide.on { background: transparent; border-color: var(--accent); color: var(--accent); }
+  /* The name field is 30% narrower than the full width it used to take (about 270px on iPad, was about 385px). */
+  .cat-row { display: grid; grid-template-columns: minmax(0, 270px) auto 84px auto; justify-content: space-between; gap: 14px; align-items: center; }
+  .cat-row.hid > :not(.vis) { opacity: .45; }
+  .cat-row .vis { font-size: 15px; }
+  /* Settings: Hidden videos, each with Open to bring up its video screen. */
+  .hid-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
+  .hid-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
+  .hid-row .hid-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hid-row .hid-cat { color: var(--muted); font-size: 14px; }
+  .hid-row .hid-open { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 600; }
   .cat-row .cat-count { color: var(--muted); font-size: 14px; text-align: right; }
   .cat-row .s-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 9px 12px; font-size: 15px; font-weight: 600; }
   .cat-row .s-del:disabled { opacity: .35; border-color: var(--panel-2); color: var(--muted); }
@@ -374,6 +387,9 @@
     .prow { grid-template-columns: 1fr; gap: 4px; }
     .cat-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
     .cat-row .cat-count { display: none; }
+    /* Not room for both words beside each category on a phone: only the current one shows. */
+    .cat-row .vis { gap: 6px; font-size: 14px; }
+    .cat-row .vis.is-on .vis-off, .cat-row .vis:not(.is-on) .vis-on { display: none; }
     .restr-item { font-size: 14px; }
   }
   /* Phone card size: portrait shows about two objects; landscape sizes them by height so a whole card fits. */
