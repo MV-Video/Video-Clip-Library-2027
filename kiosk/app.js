@@ -190,6 +190,11 @@
     let num = 0;
     for (const s of shownSections()) {
       const cards = el("div", { class: "group-cards" });
+      // In a Restricted category every tile, empty ones too, shows the red circle with a line through it and does nothing when tapped.
+      const locked = !!restrictedSecs()[s.id];
+      const emptyCard = (n, label, desc, open) => locked
+        ? objCard(n, [RESTRICTED_PIC], label, desc, "Restricted", null)
+        : objCard(n, [], label, desc, "0 videos", open, true);
       for (const p of s.payloads) {
         // An "inline" payload (Airframe) has no card of its own: its videos and empty slots sit right on Home,
         // each one the same size and look as every other object.
@@ -198,7 +203,7 @@
           for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], v.title, null, subOf(v), isRestricted(v) ? null : () => play(v)));
           for (let i = vs.length; i < inlineTiles(p); i++) {
             const n = ++num;
-            cards.append(objCard(n, [], `Video ${n}`, null, "0 videos", () => openEntry(null, p.id, p.categories[0].id, i + 1), true));
+            cards.append(emptyCard(n, `Video ${n}`, null, () => openEntry(null, p.id, p.categories[0].id, i + 1)));
           }
           continue;
         }
@@ -207,7 +212,7 @@
         const v = vidsFor(p.id)[0];
         cards.append(v
           ? objCard(++num, [thumbOf(v)], v.title, v.description || payloadDesc(p), subOf(v), isRestricted(v) ? null : () => play(v))
-          : objCard(++num, [], p.name, payloadDesc(p), "0 videos", () => openEntry(null, p.id, p.categories[0].id, 1), true));
+          : emptyCard(++num, p.name, payloadDesc(p), () => openEntry(null, p.id, p.categories[0].id, 1)));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
       row.append(el("section", { class: "group", id: `sec-${s.id}` }, el("h2", { class: "section-h" }, s.name), cards));
