@@ -595,7 +595,8 @@
     const cap = el("span", { class: "e-cap" });
     const note = el("div", { class: "e-note" });
     const showPic = () => {
-      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : "▶");
+      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : !d.v && !d.file ? "" : "▶");
+      pic.classList.toggle("bars", !d.thumb && !d.v && !d.file);
       resetPic.hidden = d.firstFrame || (!d.v && !d.file);
       cap.textContent = d.customThumb ? "Thumbnail: your picture"
         : d.thumb ? "Thumbnail: first frame of the video (automatic)"
