@@ -277,7 +277,9 @@
   /* Settings: the categories, one row each: name, Restricted, video count, Remove. */
   .cat-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
   .cat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px auto; gap: 14px; align-items: center; }
-  .cat-row.del > :not(.s-del) { opacity: .4; }
+  .cat-row.hid > :not(.cat-hide) { opacity: .45; }
+  .cat-row .cat-hide { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 9px 14px; font-size: 15px; font-weight: 600; min-width: 84px; }
+  .cat-row .cat-hide.on { background: transparent; border-color: var(--accent); color: var(--accent); }
   .cat-row .cat-count { color: var(--muted); font-size: 14px; text-align: right; }
   .cat-row .s-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 9px 12px; font-size: 15px; font-weight: 600; }
   .cat-row .s-del:disabled { opacity: .35; border-color: var(--panel-2); color: var(--muted); }
