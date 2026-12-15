@@ -444,9 +444,10 @@
     nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
     nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
   }
-  /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons sit at the top left at every
-     window size, so the logo keeps its gap even in a small window, and the player's Back arrow and title sit below them. */
-  body.ipad .brand { margin-left: 112px; }
+  /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons end about 100px from the left
+     edge. The logo and title start 120px in (28px header padding + 92px), half the old gap to the buttons, and keep
+     that gap at every window size. The player's Back arrow and title sit below the buttons. */
+  body.ipad .brand { margin-left: 92px; }
   body.ipad #player .close { top: calc(50px + env(safe-area-inset-top)); }
   body.ipad #player .vtitle { top: calc(63px + env(safe-area-inset-top)); }
 </style>
