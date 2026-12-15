@@ -283,7 +283,8 @@
   #entryDlg .e-row { display: flex; align-items: flex-end; gap: 28px; }
   #entryDlg .e-show { display: flex; align-items: flex-end; margin: 0; }
   #entryDlg .e-vishint { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.35; }
-  #entryDlg .e-vishint[hidden] { display: none; }
+  #entryDlg .e-vishint[hidden], #entryDlg .e-field[hidden] { display: none; }
+  dialog h3:focus { outline: none; }
   /* Hide / Unhide button: Hide is a plain gray button; Unhide (the item is hidden) is outlined in blue. */
   .hide-btn { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px;
     padding: 9px 14px; font-size: 15px; font-weight: 600; min-width: 84px; }
@@ -487,7 +488,7 @@
   <nav id="crumbs" aria-label="Menu"></nav>
 
   <dialog id="uploadDlg">
-    <h3>Add videos</h3>
+    <h3 tabindex="-1" autofocus>Add videos</h3>
     <!-- Pick where the videos go, and rename it if needed. Name and description changes apply to this iPad only. -->
     <label for="upPayload">Title</label>
     <div class="pair">
@@ -518,7 +519,7 @@
   <dialog id="entryDlg">
     <div class="e-head">
       <button type="button" id="entryBack" class="back">&#8249; Back</button>
-      <h3 id="entryHead">Video</h3>
+      <h3 id="entryHead" tabindex="-1" autofocus>Video</h3>
       <button type="button" id="entryCancel" class="e-cancel">Cancel</button>
       <button type="button" id="entrySave" class="e-save">Save</button>
     </div>
@@ -527,7 +528,7 @@
 
   <dialog id="settingsDlg">
     <div class="s-head">
-      <h3>Settings</h3>
+      <h3 tabindex="-1" autofocus>Settings</h3>
       <p>This device: <b id="settingsDevice" class="s-device">iPad</b>. Each iPad, tablet or iPhone keeps its own settings, so changes here apply to this one only. Nothing changes until you tap Save.</p>
     </div>
     <div class="s-body" id="settingsBody"></div>
