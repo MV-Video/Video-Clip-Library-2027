@@ -230,6 +230,7 @@
     if (homeX) { row.scrollLeft = homeX; jumping = Date.now(); markSectionAt(row); }
   }
   let homeX = 0;
+  const HIDDEN_CAT = "__hidden";
   // How many tiles an inline place shows. A category of its own (Airframe, or one added in Settings) starts with three
   // tiles; a category's "more" place shows only its videos. More videos are added with the one "+ Add Video" tile at
   // the far right end of the row.
@@ -649,9 +650,14 @@
     const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
     title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
     const place = el("select", {});
-    place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.hidden ? `${sec.name} (hidden)` : sec.name)));
-    place.value = d.section;
+    // The last choice, Hidden, is not a place on Home: a video put there is kept on this device but shows nowhere,
+    // not on Home and not in the bottom bar. Settings lists it under Hidden videos; picking a category brings it back.
+    place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.hidden ? `${sec.name} (hidden)` : sec.name)),
+      el("option", { value: HIDDEN_CAT }, "Hidden"));
+    place.value = d.show ? d.section : HIDDEN_CAT;
     place.addEventListener("change", () => {
+      d.show = place.value !== HIDDEN_CAT; showHidden();
+      if (!d.show) return;
       d.section = place.value; order.max = secCount(d.section) + 1;
       // A new video goes to the chosen category's first empty tile, or after its last video.
       if (!d.v) { d.order = nextFree(d.section); order.value = d.order; }
@@ -660,12 +666,10 @@
     desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
     const order = el("input", { type: "number", min: "1", max: String(secCount(d.section) + 1), step: "1", inputmode: "numeric" });
     order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
-    // Hide / Unhide, the same button as each category in Settings. Every video starts shown. A hidden video stays on this
-    // device but is left off every screen visitors see; it is listed under Hidden videos in Settings, which opens this
-    // same screen to Unhide it.
-    const visHint = el("div", { class: "e-vishint" }, "Hidden: kept on this device but not shown on Home. To find it again, open Settings (the gear) > Hidden videos.");
-    const vis = hideButton(!d.show, "this video", (hidden) => { d.show = !hidden; visHint.hidden = !hidden; });
-    const show = vis; visHint.hidden = d.show;
+    // In Hidden, Order doesn't apply, so it is left out, and a note says where to find the video again.
+    const visHint = el("div", { class: "e-vishint" }, "Hidden: kept on this device but not shown on Home or in the bottom bar. To bring it back, open Settings (the gear) > Hidden videos > Open, and pick a category.");
+    const orderField = field("Order", order);
+    const showHidden = () => { visHint.hidden = d.show; orderField.hidden = !d.show; };
     // Video file: a new entry picks one; a stored video shows its size and length.
     const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
     const fileInfo = el("span", { class: "e-info" });
@@ -724,7 +728,7 @@
     const sync = () => {
       del.textContent = d.del ? "Undo delete" : "Delete";
       gone.hidden = !d.del;
-      for (const f of [title, place, desc, order, show, changePic, resetPic, fileBtn]) f.disabled = d.del;
+      for (const f of [title, place, desc, order, changePic, resetPic, fileBtn]) f.disabled = d.del;
     };
     del.addEventListener("click", () => { d.del = !d.del; sync(); });
     body.replaceChildren(
@@ -733,27 +737,33 @@
         el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, d.v ? null : fileBtn, fileInp,
           changePic, resetPic)),
       field("Title", title), field("Category", place), field("Description", desc),
-      el("div", { class: "e-row" }, field("Order", order),
-        el("div", { class: "e-show" }, vis),
-        d.v ? del : null),
+      el("div", { class: "e-row" }, orderField, d.v ? del : null),
       visHint, gone, note);
-    sync();
+    showHidden(); sync();
   }
   // Which payload and category a saved entry goes to, from the Category (section) and Order chosen.
   function entryTarget(d) {
     const ip = inlineOf(d.section), ps = fixedOf(d.section);
+    // Hidden: the video keeps the place it had (a new one is filed under the category it was opened from), but holds
+    // no tile there, so its tile is free for another video.
+    if (!d.show) {
+      if (d.v) return { payloadId: d.v.payloadId, categoryId: d.v.categoryId, pos: d.v.order };
+      const p = ip || ps[0];
+      return p ? { payloadId: p.id, categoryId: p.categories[0].id, pos: Infinity } : { error: "That category has no video objects." };
+    }
     if (ip && (Number.isFinite(d.order) ? d.order : 1) > ps.length)
       return { payloadId: ip.id, categoryId: d.v && d.v.payloadId === ip.id ? d.v.categoryId : ip.categories[0].id, pos: d.order - ps.length };
     if (!ps.length) return { error: "That category has no video objects." };
     const n = Math.min(Math.max(Number.isFinite(d.order) ? d.order : 1, 1), ps.length), tp = ps[n - 1];
-    const sameObj = d.v && d.v.payloadId === tp.id;
-    // A hidden video still holds its object, so a new video can't land on top of it unseen.
-    const other = videos.filter((x) => x.payloadId === tp.id).sort(byPlace).find((x) => !d.v || x.id !== d.v.id);
+    // A video coming back from Hidden has no tile of its own yet, so it can't swap with the video on the one it picks.
+    const back = d.v && d.v.hidden;
+    const sameObj = d.v && !back && d.v.payloadId === tp.id;
+    // Hidden videos hold no tile: only a shown video makes an object taken.
+    const other = videos.filter((x) => x.payloadId === tp.id && !x.hidden).sort(byPlace).find((x) => !d.v || x.id !== d.v.id);
     const name = homeSections().find((x) => x.id === d.section).name;
-    if (other && !sameObj && !d.v) return { error: other.hidden
-      ? `Object ${n} in ${name} already has a hidden video ("${other.title}"). Find it in Settings > Hidden videos, or pick another Order.`
-      : `Object ${n} in ${name} already has a video ("${other.title}"). Pick another Order, or delete that video first.` };
-    return { payloadId: tp.id, categoryId: sameObj ? d.v.categoryId : tp.categories[0].id, pos: 1, swap: other && !sameObj ? other : null };
+    if (other && !sameObj && (!d.v || back)) return { error:
+      `Object ${n} in ${name} already has a video ("${other.title}"). Pick another Order, or delete that video first.` };
+    return { payloadId: tp.id, categoryId: sameObj ? d.v.categoryId : tp.categories[0].id, pos: 1, swap: other && !sameObj && !back ? other : null };
   }
   // Put one record at a place and position; the other videos there are renumbered 1, 2, 3...
   function placeRecord(rec, place, pos, leaving) {
@@ -826,7 +836,7 @@
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
-  // The Hide / Unhide button, used for a video (its video screen) and for a category (Settings).
+  // The Hide / Unhide button for a category (Settings). A video is hidden by putting it in the Hidden category instead.
   // Shown, it reads Hide; tapped, the item is hidden and the button reads Unhide (outlined in blue) to bring it back.
   function hideButton(hidden, what, onChange) {
     const b = el("button", { type: "button", class: "hide-btn" });
@@ -884,13 +894,13 @@
       renderSettings();
     });
     body.append(list, add);
-    // Hidden videos: switched to Hidden on their video screen, so they show nowhere else. Open brings up that screen.
+    // Hidden videos: put in the Hidden category on their video screen, so they show nowhere else. Open brings up that screen.
     const hiddenVids = videos.filter((v) => v.hidden).sort(byPlace);
     const secName = (v) => { const p = payload(v.payloadId), s = homeSections().find((x) => x.id === ((p && p.section) || "more")); return s ? s.name : ""; };
     body.append(el("h4", {}, "Hidden videos"),
       el("p", { class: "s-hint" }, hiddenVids.length
-        ? "These videos are kept on this device but not shown on Home. Tap Open, then Unhide and Save."
-        : "No hidden videos. A video hidden on its video screen is listed here."),
+        ? "These videos are in the Hidden category: kept on this device but not shown on Home. Tap Open, pick a category and tap Save to bring one back."
+        : "No hidden videos. A video put in the Hidden category on its video screen is listed here."),
       el("div", { class: "hid-list" }, ...hiddenVids.map((v) => el("div", { class: "hid-row" },
         el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
         el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
