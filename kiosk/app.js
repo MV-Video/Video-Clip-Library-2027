@@ -767,14 +767,24 @@
     }
     body.append(rl);
     if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap an empty tile to add one."));
-    const places = [];
-    for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c.name}`}`]);
+    // Category choices are the sections only (S&R, Medical...). Moving a video to another section puts it on that
+    // section's first empty object (or, for Airframe, at the end of its row).
+    const secOfPlace = (k) => { const p = payload(k.split("|")[0]); return (p && p.section) || "more"; };
+    const placeInSection = (d, secId) => {
+      if (secOfPlace(d.v.payloadId + "|" + d.v.categoryId) === secId) return placeKey(d.v);
+      const ip = inlineOf(secId); if (ip) return `${ip.id}|${ip.categories[0].id}`;
+      const ps = secPayloads(secId);
+      const taken = new Set(draft.videos.filter((x) => x !== d && !x.del).map((x) => x.place.split("|")[0]));
+      const free = ps.find((p) => !taken.has(p.id)) || ps[0];
+      return free ? `${free.id}|${free.categories[0].id}` : d.place;
+    };
     let group = null;
     for (const d of draft.videos) {
-      if (d.v.payloadId + "|" + d.v.categoryId !== group) {
-        group = placeKey(d.v);
-        const p = payload(d.v.payloadId), c = category(p, d.v.categoryId);
-        body.append(el("h4", {}, p ? `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c ? c.name : "?"}`}` : "Unknown payload"));
+      const sec = secOfPlace(placeKey(d.v));
+      if (sec !== group) {
+        group = sec;
+        const s0 = homeSections().find((x) => x.id === sec);
+        body.append(el("h4", {}, s0 ? s0.name : "More"));
       }
       const order = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric", "aria-label": "Order" });
       order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
@@ -783,9 +793,8 @@
       const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)", "aria-label": "Description" });
       desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
       const place = el("select", { "aria-label": "Category" });
-      const opts = places.some(([k]) => k === d.place) ? places : [[d.place, "(not in config)"], ...places];
-      place.replaceChildren(...opts.map(([k, label]) => el("option", { value: k }, label)));
-      place.value = d.place; place.addEventListener("change", () => { d.place = place.value; });
+      place.replaceChildren(...homeSections().map((x) => el("option", { value: x.id }, x.name)));
+      place.value = secOfPlace(d.place); place.addEventListener("change", () => { d.place = placeInSection(d, place.value); });
       const show = el("input", { type: "checkbox", "aria-label": "Show this video" });
       show.checked = d.show;
       const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
@@ -834,13 +843,6 @@
       del.addEventListener("click", () => { d.del = !d.del; sync(); });
       sync();
       body.append(row);
-    }
-    // After the videos: the short line under each payload's name on Home.
-    body.append(el("h4", {}, "Home card descriptions"));
-    for (const p of CFG.payloads) {
-      const inp = el("input", { type: "text", maxlength: "140", placeholder: "Short description", "aria-label": `${p.name} description` });
-      inp.value = draft.desc[p.id]; inp.addEventListener("input", () => { draft.desc[p.id] = inp.value; });
-      body.append(el("div", { class: "prow" }, el("b", {}, p.name), inp));
     }
   }
 
