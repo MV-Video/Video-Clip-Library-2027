@@ -31,9 +31,9 @@
     background: #131d33; border-bottom: 1px solid #475569;
     margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
     padding-top: calc(20px + env(safe-area-inset-top)); }
-  /* Starts about 100px in from the left edge so iPadOS window controls (the three "stop light" buttons
-     at the top left in windowed or Stage Manager mode) never sit on top of the logo. */
-  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: 72px; }
+  /* Starts about 112px in from the left edge so iPadOS window controls (the red, yellow and green buttons
+     at the top left) never sit on top of the logo or the title. */
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: 112px; }
   .brand .logo { height: 40px; width: auto; display: block; flex: none; pointer-events: none; }
   #title { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
   .admin { display: flex; gap: 10px; }
@@ -155,13 +155,19 @@
   #player.open { display: block; }
   body.playing header, body.playing main { display: none; }
   #player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  /* Back sits top left, where people look for it; Edit (unlocked only) sits top right. */
-  #player .close, #player .edit { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left));
-    background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 12px 22px; font-size: 20px; font-weight: 600; }
-  #player .edit { left: auto; right: calc(16px + env(safe-area-inset-right)); }
+  /* Back is a plain white arrow at the top left and Edit is a plain white gear at the top right: no box behind
+     either, just a soft shadow so they stay visible on light pictures, so they cover as little of the video as possible. */
+  #player .close, #player .edit { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left));
+    width: 52px; height: 52px; padding: 0; display: grid; place-items: center; background: none; border: none; color: #fff;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,.85)); z-index: 2; }
+  #player .close svg { width: 36px; height: 36px; display: block; }
+  #player .edit svg { width: 30px; height: 30px; display: block; }
+  #player .close:active, #player .edit:active { opacity: .6; }
+  #player .edit { left: auto; right: calc(14px + env(safe-area-inset-right)); }
   body.locked #player .edit { display: none; }
-  #player .vtitle { position: absolute; top: calc(28px + env(safe-area-inset-top)); left: calc(150px + env(safe-area-inset-left));
-    font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none; }
+  #player .vtitle { position: absolute; top: calc(27px + env(safe-area-inset-top)); left: calc(74px + env(safe-area-inset-left)); right: 80px;
+    font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Upload panel and dialogs */
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--panel-2); border-radius: 22px; padding: 26px 28px;
@@ -227,9 +233,15 @@
   .switch input:checked + span { background: #22c55e; }
   .switch input:checked + span::after { transform: translateX(20px); }
   /* Video entry: one video, standard fields, Back at the top and Cancel / Save at the bottom. */
-  #entryDlg { width: min(720px, 94vw); }
-  #entryDlg .e-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
-  #entryDlg .e-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Back and Save sit in a bar at the top that never scrolls away; only the fields in between scroll. */
+  #entryDlg { width: min(720px, 94vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
+  #entryDlg[open] { display: flex; }
+  #entryDlg .e-head { display: flex; align-items: center; gap: 16px; padding: 16px 22px; border-bottom: 1px solid var(--panel-2); flex: none; }
+  #entryDlg .e-head h3 { margin: 0; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #entryDlg .e-save { flex: none; border-radius: 12px; padding: 10px 22px; font-size: 19px; font-weight: 700; background: var(--accent); color: #0b1220; border: 1px solid var(--accent); }
+  #entryDlg .e-save:disabled { opacity: .5; }
+  #entryBody { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 20px; -webkit-overflow-scrolling: touch; }
+  #entryDlg .actions { margin: 0; padding: 12px 22px 16px; border-top: 1px solid var(--panel-2); flex: none; }
   #entryDlg .e-top { display: flex; gap: 18px; align-items: flex-start; }
   #entryDlg .e-pic { display: flex; flex-direction: column; gap: 8px; flex: none; }
   #entryDlg .e-thumb { width: 192px; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; display: grid; place-items: center; color: var(--muted); overflow: hidden; font-size: 30px; }
@@ -237,7 +249,15 @@
   #entryDlg .s-picbtns { display: flex; gap: 8px; }
   #entryDlg .e-btn { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 15px; font-weight: 600; }
   #entryDlg .e-btn[hidden] { display: none; }
-  #entryDlg .e-file { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; padding-top: 4px; }
+  /* The two main buttons: Add video and Change thumbnail. */
+  #entryDlg .e-big { display: flex; align-items: center; gap: 10px; width: 100%; border-radius: 12px; padding: 12px 16px; font-size: 17px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); text-align: left; }
+  #entryDlg .e-big svg { width: 22px; height: 22px; flex: none; }
+  #entryDlg .e-big.primary { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+  #entryDlg .e-big[hidden] { display: none; }
+  #entryDlg .e-big:disabled { opacity: .45; }
+  #entryDlg .e-cap { color: var(--muted); font-size: 13px; line-height: 1.3; max-width: 192px; }
+  #entryDlg .e-file { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; flex: 1; }
   #entryDlg .e-lbl { color: var(--muted); font-size: 16px; }
   #entryDlg .e-info { font-size: 17px; overflow-wrap: anywhere; }
   #entryDlg label.e-field { display: block; margin: 14px 0 0; }
@@ -291,9 +311,12 @@
     nav#crumbs .menu { gap: 10px; }
     nav#crumbs button.chip { font-size: 15px; padding: 8px 4px; }
     nav#crumbs .menu .bar { height: 18px; }
-    #player .close, #player .edit { padding: 8px 16px; font-size: 16px; }
-    #player .vtitle { left: calc(120px + env(safe-area-inset-left)); top: calc(24px + env(safe-area-inset-top)); font-size: 16px;
-      right: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #player .close, #player .edit { width: 44px; height: 44px; top: calc(8px + env(safe-area-inset-top)); }
+    #player .close { left: calc(8px + env(safe-area-inset-left)); }
+    #player .edit { right: calc(8px + env(safe-area-inset-right)); }
+    #player .close svg { width: 30px; height: 30px; }
+    #player .edit svg { width: 26px; height: 26px; }
+    #player .vtitle { left: calc(58px + env(safe-area-inset-left)); top: calc(19px + env(safe-area-inset-top)); font-size: 16px; right: 60px; }
     dialog { padding: 18px 16px; width: 96vw; max-height: 92vh; border-radius: 18px; }
     dialog h3 { font-size: 20px; margin-bottom: 10px; }
     dialog label { margin: 10px 0 4px; font-size: 14px; }
@@ -301,10 +324,15 @@
     dialog .actions { margin-top: 14px; }
     dialog .actions button { padding: 10px 16px; font-size: 16px; }
     #pickBtn { padding: 12px; font-size: 17px; margin-top: 12px; }
-    #entryDlg { width: 96vw; }
-    #entryDlg .e-head { gap: 10px; margin-bottom: 8px; }
+    #entryDlg { width: 96vw; padding: 0; max-height: 94vh; }
+    #entryDlg .e-head { gap: 10px; padding: 10px 14px; }
+    #entryDlg .e-save { padding: 8px 18px; font-size: 17px; }
+    #entryBody { padding: 12px 14px 14px; }
+    #entryDlg .actions { display: none; }
     #entryDlg .e-top { gap: 12px; }
     #entryDlg .e-thumb { width: 140px; }
+    #entryDlg .e-cap { max-width: 140px; font-size: 12px; }
+    #entryDlg .e-big { padding: 9px 12px; font-size: 15px; }
     #entryDlg label.e-field { margin-top: 10px; }
     #entryDlg .e-row { gap: 16px; flex-wrap: wrap; }
     #entryDlg input[type=number] { width: 80px; font-size: 16px; padding: 10px; }
@@ -331,6 +359,11 @@
   @media (max-height: 500px) and (orientation: landscape) {
     :root { --phone-card: clamp(120px, calc((100vh - 200px) * 4 / 3), 220px); }
   }
+  /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons sit at the top left at every
+     window size, so the logo keeps its gap even in a small window, and the player's Back arrow and title sit below them. */
+  body.ipad .brand { margin-left: 112px; }
+  body.ipad #player .close { top: calc(50px + env(safe-area-inset-top)); }
+  body.ipad #player .vtitle { top: calc(63px + env(safe-area-inset-top)); }
 </style>
 </head>
 <body>
@@ -353,9 +386,18 @@
 
   <div id="player" role="dialog" aria-label="Video player">
     <video id="video" playsinline webkit-playsinline controls controlslist="nofullscreen noremoteplayback" disablepictureinpicture preload="auto"></video>
-    <button class="close" id="closePlayer" type="button">&#8249; Back</button>
+    <button class="close" id="closePlayer" type="button" title="Back" aria-label="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 12H5M11 5l-7 7 7 7"/>
+      </svg>
+    </button>
     <div class="vtitle" id="vtitle"></div>
-    <button class="edit" id="editPlaying" type="button">Edit</button>
+    <button class="edit" id="editPlaying" type="button" title="Edit this video" aria-label="Edit this video">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+        </svg>
+    </button>
   </div>
 
   <nav id="crumbs" aria-label="Menu"></nav>
@@ -393,11 +435,12 @@
     <div class="e-head">
       <button type="button" id="entryBack" class="back">&#8249; Back</button>
       <h3 id="entryHead">Video</h3>
+      <button type="button" id="entrySave" class="e-save">Save</button>
     </div>
     <div id="entryBody"></div>
     <div class="actions">
       <button type="button" id="entryCancel">Cancel</button>
-      <button type="button" id="entrySave" class="primary">Save</button>
+      <button type="button" id="entrySave2" class="primary">Save</button>
     </div>
   </dialog>
 
