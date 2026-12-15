@@ -157,6 +157,25 @@
   .home-row .group-cards { display: flex; gap: 22px; }
   .home-row .group-cards > .card { flex: 0 0 clamp(173px, 21.6vw, 245px); width: clamp(173px, 21.6vw, 245px); min-width: 0; scroll-snap-align: start; scroll-margin-left: 28px; }
   .section-h { color: var(--text); font-size: 26px; margin: 6px 0 14px; }
+  /* iPad and other tablets: the Home tiles grow taller to use the height down to the bottom bar, instead of
+     leaving an empty band under a short row. Width stays the same, so the row still swipes the same way.
+     The picture takes the extra height; a tile is never more than about twice as tall as it is wide. */
+  @media (min-width: 601px) and (min-height: 501px) {
+    main.sideways:has(> .home-row) { display: flex; flex-direction: column; }
+    .home-row { flex: 1; min-height: 0; align-items: stretch; }
+    .home-row .group, .home-row .add-group { min-height: 0; }
+    .home-row .group-cards { flex: 1; min-height: 0; align-items: flex-start; }
+    .home-row .group-cards > .card { height: 100%; max-height: calc(clamp(173px, 21.6vw, 245px) * 2.1); }
+    .home-row .card > .objpic, .home-row .card > img, .home-row .card > .stack { flex: 1 1 0; min-height: 0; aspect-ratio: auto; height: auto; }
+    /* Room for two lines of name on every tile, so a long name doesn't make its picture shorter than its neighbours'. */
+    .home-row .card .label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      line-height: 1.25; min-height: calc(2.5em + 28px); flex: none; }
+  }
+  /* Tablet held upright: there is far more height than width, so the tiles are wider as well as taller. */
+  @media (min-width: 601px) and (min-height: 501px) and (orientation: portrait) {
+    .home-row .group-cards > .card { flex-basis: clamp(173px, 30vw, 320px); width: clamp(173px, 30vw, 320px);
+      max-height: calc(clamp(173px, 30vw, 320px) * 2); }
+  }
   nav#crumbs button { background: none; border: none; outline: none; padding: 8px 10px; border-radius: 10px; color: var(--accent); font-weight: 600; }
   nav#crumbs button:active { background: var(--panel-2); }
   nav#crumbs .sep { color: var(--muted); }
