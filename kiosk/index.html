@@ -382,7 +382,16 @@
     nav#crumbs .menu .bar { width: 1.5px; height: 16px; }
   }
   @media (max-height: 500px) and (orientation: landscape) {
-    :root { --phone-card: clamp(120px, calc((100vh - 200px) * 4 / 3), 220px); }
+    /* Tile picture height = screen height minus the header, group title, tile text and bottom bar. */
+    :root { --phone-card: clamp(120px, calc((100vh - 216px) * 4 / 3), 280px); }
+    .section-h { margin: 2px 0 6px; }
+    main { padding-top: 4px; padding-bottom: 4px; }
+    .card .label { padding: 6px 12px 4px; }
+    .card .sub, .card .dur { padding-bottom: 6px; margin-top: 0; }
+    /* Phone sideways: a shorter bottom bar (about 20% less tall), so the tiles get more height. The home indicator
+       area below the buttons is halved too; the buttons still sit above it. */
+    nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
+    nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
   }
   /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons sit at the top left at every
      window size, so the logo keeps its gap even in a small window, and the player's Back arrow and title sit below them. */
