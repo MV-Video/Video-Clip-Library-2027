@@ -660,11 +660,12 @@
     desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
     const order = el("input", { type: "number", min: "1", max: String(secCount(d.section) + 1), step: "1", inputmode: "numeric" });
     order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
-    // Visible (the default) or Hidden. A hidden video stays on this device but is left off every screen visitors see;
-    // it is listed under Hidden videos in Settings, which opens this same screen to switch it back to Visible.
+    // Hide / Unhide, the same button as each category in Settings. Every video starts shown. A hidden video stays on this
+    // device but is left off every screen visitors see; it is listed under Hidden videos in Settings, which opens this
+    // same screen to Unhide it.
     const visHint = el("div", { class: "e-vishint" }, "Hidden: kept on this device but not shown on Home. To find it again, open Settings (the gear) > Hidden videos.");
-    const vis = visToggle(d.show, "Visible or hidden", (on) => { d.show = on; visHint.hidden = on; });
-    const show = vis.inp; visHint.hidden = d.show;
+    const vis = hideButton(!d.show, "this video", (hidden) => { d.show = !hidden; visHint.hidden = !hidden; });
+    const show = vis; visHint.hidden = d.show;
     // Video file: a new entry picks one; a stored video shows its size and length.
     const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
     const fileInfo = el("span", { class: "e-info" });
@@ -733,7 +734,7 @@
           changePic, resetPic)),
       field("Title", title), field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, field("Order", order),
-        el("div", { class: "e-show" }, el("span", { class: "e-lbl" }, "Visibility"), vis.wrap),
+        el("div", { class: "e-show" }, vis),
         d.v ? del : null),
       visHint, gone, note);
     sync();
@@ -825,15 +826,18 @@
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
-  // The Hidden / Visible switch, used for a video (its video screen) and for a category (Settings).
-  // Switched on is Visible, the default; switched off is Hidden. The word for the current state is the bright one.
-  function visToggle(visible, label, onChange) {
-    const inp = el("input", { type: "checkbox", role: "switch", "aria-label": label }); inp.checked = visible;
-    const wrap = el("label", { class: "vis" + (visible ? " is-on" : "") },
-      el("span", { class: "vis-word vis-off" }, "Hidden"), el("span", { class: "switch" }, inp, el("span")),
-      el("span", { class: "vis-word vis-on" }, "Visible"));
-    inp.addEventListener("change", () => { wrap.classList.toggle("is-on", inp.checked); onChange(inp.checked); });
-    return { wrap, inp };
+  // The Hide / Unhide button, used for a video (its video screen) and for a category (Settings).
+  // Shown, it reads Hide; tapped, the item is hidden and the button reads Unhide (outlined in blue) to bring it back.
+  function hideButton(hidden, what, onChange) {
+    const b = el("button", { type: "button", class: "hide-btn" });
+    const show = () => {
+      b.textContent = hidden ? "Unhide" : "Hide";
+      b.classList.toggle("on", hidden);
+      b.setAttribute("aria-label", `${hidden ? "Unhide" : "Hide"} ${what}`);
+    };
+    b.addEventListener("click", () => { hidden = !hidden; show(); onChange(hidden); });
+    show();
+    return b;
   }
   function openSettings() {
     // Settings holds the categories: add, rename, remove (only when empty) and Restricted.
@@ -859,18 +863,18 @@
             "Those Category Titles will be selectable in the Category List when adding a Video.",
             "Categories and Restricted options need to be set and saved on each device.",
             "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
-            "Every Category is Visible by default. A Hidden Category and its videos are left off the Home Screen, not deleted, until switched back to Visible."].map((t) => el("li", {}, t))));
+            "Every Category is shown by default. Hide leaves a Category and its videos off the Home Screen, not deleted, until you tap Unhide."].map((t) => el("li", {}, t))));
     const list = el("div", { class: "cat-list" });
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
       name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
       const cb = el("input", { type: "checkbox" }); cb.checked = d.restricted;
       cb.addEventListener("change", () => { d.restricted = cb.checked; });
-      // Hidden leaves the category off the main screen and the bottom bar; Visible brings it back. Its videos are kept.
-      const vis = visToggle(!d.hidden, `${d.name || d.base || "Category"}: visible or hidden`, (on) => { d.hidden = !on; renderSettings(); });
+      // Hide leaves the category off the main screen and the bottom bar; Unhide brings it back. Its videos are kept.
+      const vis = hideButton(!!d.hidden, d.name || d.base || "category", (hidden) => { d.hidden = hidden; renderSettings(); });
       const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") }, name,
         el("label", { class: "restr-item" }, cb, el("span", {}, "Restricted")),
-        el("span", { class: "cat-count" }, d.count === 1 ? "1 video" : `${d.count} videos`), vis.wrap);
+        el("span", { class: "cat-count" }, d.count === 1 ? "1 video" : `${d.count} videos`), vis);
       list.append(row);
     }
     const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
@@ -885,8 +889,8 @@
     const secName = (v) => { const p = payload(v.payloadId), s = homeSections().find((x) => x.id === ((p && p.section) || "more")); return s ? s.name : ""; };
     body.append(el("h4", {}, "Hidden videos"),
       el("p", { class: "s-hint" }, hiddenVids.length
-        ? "These videos are kept on this device but not shown on Home. Tap Open, then switch the video to Visible and tap Save."
-        : "No hidden videos. A video switched to Hidden on its video screen is listed here."),
+        ? "These videos are kept on this device but not shown on Home. Tap Open, then Unhide and Save."
+        : "No hidden videos. A video hidden on its video screen is listed here."),
       el("div", { class: "hid-list" }, ...hiddenVids.map((v) => el("div", { class: "hid-row" },
         el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
         el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
