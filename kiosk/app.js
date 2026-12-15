@@ -2,6 +2,29 @@
 (() => {
   "use strict";
   const CFG = window.KIOSK_CONFIG;
+  // Categories added or removed in Settings, saved on this device only. An added category works like Airframe:
+  // its videos sit right on Home, with empty slots up to three. A category can only be removed once it has no videos.
+  const CUSTOM_KEY = "kioskCustomSections", REMOVED_KEY = "kioskRemovedSections";
+  const readList = (k) => { try { const a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : []; } catch { return []; } };
+  (function applyCategoryEdits() {
+    const removed = new Set(readList(REMOVED_KEY));
+    CFG.sections = (CFG.sections || []).filter((sec) => !removed.has(sec.id));
+    CFG.payloads = CFG.payloads.filter((p) => !removed.has(p.section));
+    for (const c of readList(CUSTOM_KEY)) {
+      if (!c || !c.id || removed.has(c.id) || CFG.sections.some((x) => x.id === c.id)) continue;
+      CFG.sections.push({ id: c.id, name: c.name || "New category", custom: true });
+      CFG.payloads.push({ id: `cus-${c.id}`, name: c.name || "New category", description: "", section: c.id, direct: true, inline: true,
+        categories: [{ id: "overview", name: "Overview" }] });
+    }
+  })();
+  // What this device is, for messages such as "Changes apply to this iPhone only".
+  const DEVICE = (() => {
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPod/.test(ua)) return "iPhone";
+    if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/Android/.test(ua)) return /Mobile/.test(ua) ? "phone" : "tablet";
+    return "device";
+  })();
   const IDLE_MS = 120000;          // return to Home after 2 minutes with no touches
 
   const $ = (s) => document.querySelector(s);
@@ -65,6 +88,18 @@
   const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
   const catIndex = (v) => { const p = payload(v.payloadId); const i = p ? p.categories.findIndex((c) => c.id === v.categoryId) : -1; return i < 0 ? 1e6 : i; };
   const byPlace = (a, b) => (catIndex(a) - catIndex(b)) || ((ord(a) - ord(b)) || 0) || byTitle(a, b);
+  // Restricted categories are ticked in Settings (the gear), saved on this device only. Every video in a restricted
+  // category shows a red circle with a line through it on the kiosk, in place of its thumbnail, and never plays.
+  // The videos themselves are unchanged and can still be edited from Settings.
+  const RESTR_KEY = "kioskRestricted";
+  const restrictedSecs = () => { try { return JSON.parse(localStorage.getItem(RESTR_KEY)) || {}; } catch { return {}; } };
+  const isRestricted = (v) => { const p = payload(v.payloadId); return !!restrictedSecs()[(p && p.section) || "more"]; };
+  const RESTRICTED_PIC = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#1f2937"/>` +
+    `<circle cx="80" cy="45" r="30" fill="none" stroke="#dc2626" stroke-width="8"/>` +
+    `<line x1="58.8" y1="23.8" x2="101.2" y2="66.2" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/></svg>`);
+  const thumbOf = (v) => (isRestricted(v) ? RESTRICTED_PIC : v.thumb);
+  const subOf = (v) => (isRestricted(v) ? "Restricted" : fmtDur(v.duration) || "\u00a0");
   const vidsFor = (pid, cid) => videos.filter((v) => !v.hidden && v.payloadId === pid && (cid == null || v.categoryId === cid)).sort(byPlace);
 
   // Payload descriptions: config.js gives the default; Settings can change it, saved on this iPad only.
@@ -147,7 +182,7 @@
         // each one the same size and look as every other object.
         if (p.inline) {
           const vs = vidsFor(p.id);
-          for (const v of vs) cards.append(objCard(++num, [v.thumb], v.title, null, fmtDur(v.duration) || "\u00a0", () => play(v)));
+          for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], v.title, null, subOf(v), isRestricted(v) ? null : () => play(v)));
           for (let i = vs.length; i < MIN_SLOTS; i++) {
             const n = ++num;
             cards.append(objCard(n, [], `Video ${n}`, null, "0 videos", () => openEntry(null, p.id, p.categories[0].id, i + 1), true));
@@ -158,7 +193,7 @@
         // empty, tapping opens a new video entry for it (unlocked only).
         const v = vidsFor(p.id)[0];
         cards.append(v
-          ? objCard(++num, [v.thumb], v.title, v.description || payloadDesc(p), fmtDur(v.duration) || "\u00a0", () => play(v))
+          ? objCard(++num, [thumbOf(v)], v.title, v.description || payloadDesc(p), subOf(v), isRestricted(v) ? null : () => play(v))
           : objCard(++num, [], p.name, payloadDesc(p), "0 videos", () => openEntry(null, p.id, p.categories[0].id, 1), true));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
@@ -197,6 +232,8 @@
       desc ? el("div", { class: "desc" }, desc) : null,
       el("div", { class: "sub" }, sub)];
     if (slot && document.body.classList.contains("locked")) return el("div", { class: "card obj slot", "aria-disabled": "true" }, ...kids);
+    // A Restricted video: shown, but nothing happens when it is tapped.
+    if (!onclick) return el("div", { class: "card obj restricted", "aria-disabled": "true" }, ...kids);
     return el("button", { class: "card obj", type: "button", onclick }, ...kids);
   }
 
@@ -260,8 +297,8 @@
     for (const c of p.categories) {
       const vs = vidsFor(p.id, c.id), n = vs.length;
       // One clip shows its thumbnail; more than one shows up to three thumbnails stepped like a pile of cards.
-      const pic = n > 1 ? stack(vs.map((v) => v.thumb), "small")
-                : n === 1 ? (vs[0].thumb ? el("img", { class: "thumb", src: vs[0].thumb, alt: "" }) : el("span", { class: "ph" }, "▶"))
+      const pic = n > 1 ? stack(vs.map(thumbOf), "small")
+                : n === 1 ? (thumbOf(vs[0]) ? el("img", { class: "thumb", src: thumbOf(vs[0]), alt: "" }) : el("span", { class: "ph" }, "▶"))
                 : null;
       list.append(el("button", { class: "row", type: "button", onclick: () => go({ payloadId: p.id, categoryId: c.id }) },
         pic, c.name, el("span", { class: "count" }, n === 1 ? "1 video" : `${n} videos`), el("span", { class: "chev" }, "›")));
@@ -306,11 +343,13 @@
   function clipCards(p, c, vs) {
     const out = [];
     for (const v of vs) {
-      out.push(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
-        v.thumb ? el("img", { class: "thumb16", src: v.thumb, alt: "" }) : el("span", { class: "ph16" }, "▶"),
+      const kids = [thumbOf(v) ? el("img", { class: "thumb16", src: thumbOf(v), alt: "" }) : el("span", { class: "ph16" }, "▶"),
         el("div", { class: "label" }, v.title),
         v.description ? el("div", { class: "desc" }, v.description) : null,
-        el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
+        el("div", { class: "dur" }, subOf(v))];
+      out.push(isRestricted(v)
+        ? el("div", { class: "card clip restricted", "aria-disabled": "true" }, ...kids)
+        : el("button", { class: "card clip", type: "button", onclick: () => play(v) }, ...kids));
     }
     // Empty slots never play. Unlocked, tapping one opens a new entry for that one video; locked, they do nothing.
     const locked = document.body.classList.contains("locked");
@@ -344,7 +383,7 @@
   /* ---------- Playback ---------- */
   let currentUrl = null, playingVideo = null;
   async function play(v) {
-    if (!v || v.hidden) return;
+    if (!v || v.hidden || isRestricted(v)) return;
     const blob = await getBlob(v.id);
     if (!blob) { alert("This video file is missing. Please upload it again."); return; }
     if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -595,7 +634,8 @@
     const cap = el("span", { class: "e-cap" });
     const note = el("div", { class: "e-note" });
     const showPic = () => {
-      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : "▶");
+      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : !d.v && !d.file ? "" : "▶");
+      pic.classList.toggle("bars", !d.thumb && !d.v && !d.file);
       resetPic.hidden = d.firstFrame || (!d.v && !d.file);
       cap.textContent = d.customThumb ? "Thumbnail: your picture"
         : d.thumb ? "Thumbnail: first frame of the video (automatic)"
@@ -617,7 +657,7 @@
     });
     showFile(); showPic();
     const del = el("button", { type: "button", class: "s-del" }, "Delete");
-    const gone = el("div", { class: "e-gone" }, "This video is deleted from this iPad when you tap Save.");
+    const gone = el("div", { class: "e-gone" }, `This video is deleted from this ${DEVICE} when you tap Save.`);
     const sync = () => {
       del.textContent = d.del ? "Undo delete" : "Delete";
       gone.hidden = !d.del;
@@ -667,7 +707,7 @@
     btns.forEach((b) => { b.disabled = true; });
     try {
       if (d.v && d.del) {
-        if (!confirm(`Delete "${d.v.title}" from this iPad? This cannot be undone.`)) return;
+        if (!confirm(`Delete "${d.v.title}" from this ${DEVICE}? This cannot be undone.`)) return;
         await deleteVideo(d.v.id);
       } else {
         const target = entryTarget(d);
@@ -719,18 +759,16 @@
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
   function openSettings() {
-    // Number each category's videos 1, 2, 3... in the order visitors see them now.
-    const sorted = [...videos].sort((a, b) => {
-      const pa = CFG.payloads.findIndex((p) => p.id === a.payloadId), pb = CFG.payloads.findIndex((p) => p.id === b.payloadId);
-      return ((pa < 0 ? 1e6 : pa) - (pb < 0 ? 1e6 : pb)) || a.payloadId.localeCompare(b.payloadId) || byPlace(a, b);
-    });
-    const seen = {};
+    // Settings holds the categories: add, rename, remove (only when empty) and Restricted.
+    // Each video's own details are set on its video screen.
+    const r = restrictedSecs();
     draft = {
-      videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
-        return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false,
-          thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }; }),
-      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
+      videos: [],
+      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
+      cats: (CFG.sections || []).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
+        restricted: !!r[sec.id], removed: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
+    $("#settingsDevice").textContent = DEVICE;
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
     $("#settingsDlg").showModal();
@@ -738,83 +776,32 @@
 
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
-    // Category names are not renamed here: each video picks its category from its own Category list.
-    if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap an empty tile to add one."));
-    const places = [];
-    for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c.name}`}`]);
-    let group = null;
-    for (const d of draft.videos) {
-      if (d.v.payloadId + "|" + d.v.categoryId !== group) {
-        group = placeKey(d.v);
-        const p = payload(d.v.payloadId), c = category(p, d.v.categoryId);
-        body.append(el("h4", {}, p ? `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c ? c.name : "?"}`}` : "Unknown payload"));
-      }
-      const order = el("input", { type: "number", min: "1", step: "1", inputmode: "numeric", "aria-label": "Order" });
-      order.value = d.order; order.addEventListener("input", () => { d.order = parseInt(order.value, 10); });
-      const title = el("input", { type: "text", maxlength: "120", "aria-label": "Title" });
-      title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
-      const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)", "aria-label": "Description" });
-      desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
-      const place = el("select", { "aria-label": "Category" });
-      const opts = places.some(([k]) => k === d.place) ? places : [[d.place, "(not in config)"], ...places];
-      place.replaceChildren(...opts.map(([k, label]) => el("option", { value: k }, label)));
-      place.value = d.place; place.addEventListener("change", () => { d.place = place.value; });
-      const show = el("input", { type: "checkbox", "aria-label": "Show this video" });
-      show.checked = d.show;
-      const showLbl = el("span", {}, d.show ? "Shown" : "Hidden");
-      const gone = el("div", { class: "s-gone" }, "Deleted from this iPad when you tap Save.");
-      const del = el("button", { type: "button", class: "s-del" }, "Delete");
-      // Thumbnail: Change picks a picture (the iPad offers the Photo Library); First frame goes back to the video's own.
-      const pic = el("span", { class: "s-thumb" });
-      const picFile = el("input", { type: "file", accept: "image/*", hidden: "" });
-      const changePic = el("button", { type: "button", class: "s-mini" }, "Change");
-      const resetPic = el("button", { type: "button", class: "s-mini" }, "First frame");
-      const picNote = el("small", { class: "s-note" });
-      const showPic = () => {
-        pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : "▶");
-        // Offered for a picked picture, and for older videos whose thumbnail was taken a second into the clip.
-        resetPic.hidden = d.firstFrame;
-      };
-      changePic.addEventListener("click", () => picFile.click());
-      picFile.addEventListener("change", async () => {
-        const f = picFile.files[0]; picFile.value = ""; if (!f) return;
-        picNote.textContent = "";
-        try { d.thumb = await imageThumb(f); d.customThumb = true; d.firstFrame = false; showPic(); }
-        catch (e) { picNote.textContent = e.message || "That picture could not be used."; }
-      });
-      resetPic.addEventListener("click", async () => {
-        picNote.textContent = "";
-        const blob = await getBlob(d.v.id);
-        const t = blob ? (await probe(blob)).thumb : null;
-        if (!t) { picNote.textContent = "Could not read the video's first frame."; return; }
-        d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
-      });
-      showPic();
-      const row = el("div", { class: "srow" + (d.show ? "" : " off") + (d.del ? " del" : "") },
-        el("div", {}, el("span", { class: "s-small" }, "Order"), order),
-        el("div", { class: "s-pic" }, pic, el("div", { class: "s-picbtns" }, changePic, resetPic), picFile, picNote,
-          el("small", {}, [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · "))),
-        el("div", { class: "s-text" }, title, desc, gone),
-        el("div", { class: "s-place" }, el("span", { class: "s-small" }, "Category"), place),
-        el("label", { class: "show" }, el("span", { class: "switch" }, show, el("span")), showLbl),
-        del);
-      const sync = () => {
-        row.classList.toggle("off", !d.show); row.classList.toggle("del", d.del); showLbl.textContent = d.show ? "Shown" : "Hidden";
-        del.textContent = d.del ? "Undo" : "Delete";
-        for (const f of [order, title, desc, place, show, changePic, resetPic]) f.disabled = d.del;
-      };
-      show.addEventListener("change", () => { d.show = show.checked; sync(); });
-      del.addEventListener("click", () => { d.del = !d.del; sync(); });
-      sync();
-      body.append(row);
+    body.append(el("h4", {}, "Categories"),
+      el("p", { class: "s-hint" }, "These are the groups on the main screen and the choices in each video's Category list. " +
+        "A new category gets three empty tiles. Restricted: every video in that category shows a red circle with a line through it and will not play " +
+        "(to change one of those videos, untick Restricted, edit the video, then tick it again). A category can be removed once it has no videos."));
+    const list = el("div", { class: "cat-list" });
+    for (const d of draft.cats) {
+      const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
+      name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
+      const cb = el("input", { type: "checkbox" }); cb.checked = d.restricted;
+      cb.addEventListener("change", () => { d.restricted = cb.checked; });
+      const rm = el("button", { type: "button", class: "s-del" }, d.removed ? "Undo" : "Remove");
+      if (d.count) { rm.disabled = true; rm.title = "Delete its videos first"; }
+      rm.addEventListener("click", () => { d.removed = !d.removed; renderSettings(); });
+      const row = el("div", { class: "cat-row" + (d.removed ? " del" : "") }, name,
+        el("label", { class: "restr-item" }, cb, el("span", {}, "Restricted")),
+        el("span", { class: "cat-count" }, d.removed ? "Removed on Save" : d.count === 1 ? "1 video" : `${d.count} videos`), rm);
+      name.disabled = cb.disabled = d.removed;
+      list.append(row);
     }
-    // After the videos: the short line under each payload's name on Home.
-    body.append(el("h4", {}, "Home card descriptions"));
-    for (const p of CFG.payloads) {
-      const inp = el("input", { type: "text", maxlength: "140", placeholder: "Short description", "aria-label": `${p.name} description` });
-      inp.value = draft.desc[p.id]; inp.addEventListener("input", () => { draft.desc[p.id] = inp.value; });
-      body.append(el("div", { class: "prow" }, el("b", {}, p.name), inp));
-    }
+    const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
+    add.addEventListener("click", () => {
+      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, removed: false, count: 0, fresh: true });
+      renderSettings();
+      const inputs = body.querySelectorAll(".cat-row input[type=text]"); inputs[inputs.length - 1].focus();
+    });
+    body.append(list, add);
   }
 
   async function saveSettings() {
@@ -824,7 +811,7 @@
       const groups = {};
       for (const d of draft.videos) if (!d.del) (groups[d.place] ||= []).push(d);
       const removed = draft.videos.filter((d) => d.del);
-      if (removed.length && !confirm(`Delete ${removed.length === 1 ? `"${removed[0].v.title}"` : `${removed.length} videos`} from this iPad? This cannot be undone.`)) return;
+      if (removed.length && !confirm(`Delete ${removed.length === 1 ? `"${removed[0].v.title}"` : `${removed.length} videos`} from this ${DEVICE}? This cannot be undone.`)) return;
       const out = [];
       for (const list of Object.values(groups)) {
         list.map((d, i) => ({ d, i, n: Number.isFinite(d.order) ? d.order : Infinity, moved: d.order !== d.startOrder || placeKey(d.v) !== d.place }))
@@ -845,10 +832,22 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
-      videos = await allMeta();
+      // Categories: names, added, removed and Restricted. The page reloads so every screen picks them up.
+      const keep = draft.cats.filter((d) => !d.removed && !(d.fresh && !d.name.trim()));
+      const names = {}, restr = {};
+      for (const d of keep) {
+        if (!d.custom && d.name.trim() && d.name.trim() !== d.base) names[d.id] = d.name.trim();
+        if (d.restricted) restr[d.id] = true;
+      }
+      localStorage.setItem(SEC_KEY, JSON.stringify(names));
+      localStorage.setItem(RESTR_KEY, JSON.stringify(restr));
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(keep.filter((d) => d.custom).map((d) => ({ id: d.id, name: d.name.trim() || "New category" }))));
+      const gone = new Set(readList(REMOVED_KEY));
+      for (const d of draft.cats) if (d.removed && !d.custom) gone.add(d.id);
+      localStorage.setItem(REMOVED_KEY, JSON.stringify([...gone]));
       draft = null;
       $("#settingsDlg").close();
-      render();
+      location.reload();
     } catch (err) {
       alert(`Could not save: ${err && err.message ? err.message : err}`);
     } finally { btn.disabled = false; }
