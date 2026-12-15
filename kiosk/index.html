@@ -271,9 +271,15 @@
   #entryDlg .e-row { display: flex; align-items: flex-end; gap: 28px; }
   #entryDlg .e-show { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 16px; color: var(--muted); }
   #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
-  /* Settings: one Restricted checkbox per category. */
-  .restr-list { display: flex; flex-wrap: wrap; gap: 10px 26px; padding: 4px 0 6px; }
-  .restr-item { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; color: var(--text); }
+  /* Settings: the categories, one row each: name, Restricted, video count, Remove. */
+  .cat-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
+  .cat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px auto; gap: 14px; align-items: center; }
+  .cat-row.del > :not(.s-del) { opacity: .4; }
+  .cat-row .cat-count { color: var(--muted); font-size: 14px; text-align: right; }
+  .cat-row .s-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 9px 12px; font-size: 15px; font-weight: 600; }
+  .cat-row .s-del:disabled { opacity: .35; border-color: var(--panel-2); color: var(--muted); }
+  .cat-add { margin-top: 4px; background: transparent; border: 2px dashed var(--accent); color: var(--accent); border-radius: 12px; padding: 10px 18px; font-size: 17px; font-weight: 600; }
+  .restr-item { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--text); }
   .restr-item input { width: 26px; height: 26px; margin: 0; accent-color: #dc2626; flex: none; }
   div.card.restricted:active { transform: none; }
   #entryDlg .e-gone { color: var(--danger); margin-top: 12px; font-size: 16px; }
@@ -357,6 +363,9 @@
     .srow .s-thumb { width: 96px; }
     .srow .s-text, .srow .s-place { grid-column: 1 / -1; }
     .prow { grid-template-columns: 1fr; gap: 4px; }
+    .cat-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+    .cat-row .cat-count { display: none; }
+    .restr-item { font-size: 14px; }
   }
   /* Phone card size: portrait shows about two objects; landscape sizes them by height so a whole card fits. */
   @media (max-width: 600px) {
