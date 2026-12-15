@@ -567,7 +567,9 @@
     // Video file: a new entry picks one; a stored video shows its size and length.
     const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
     const fileInfo = el("span", { class: "e-info" });
-    const fileBtn = el("button", { type: "button", class: "e-btn" }, "Choose video…");
+    const icon = (path) => { const i = el("span", { "aria-hidden": "true" }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`; return i.firstChild; };
+    const fileBtn = el("button", { type: "button", class: "e-big primary" },
+      icon(`<rect x="2.5" y="5" width="14" height="14" rx="2.5"/><path d="M16.5 10l5-3v10l-5-3M9.5 9v6M6.5 12h6"/>`), "Add video");
     const showFile = () => {
       if (d.v) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
       else fileInfo.textContent = d.file ? `${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}` : "No video chosen yet.";
@@ -580,17 +582,24 @@
       d.duration = duration;
       if (!d.customThumb) { d.thumb = thumb; d.firstFrame = !!thumb; }
       if (!d.title.trim()) { d.title = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "); title.value = d.title; }
+      fileBtn.lastChild.textContent = "Choose a different video";
       showFile(); showPic();
     });
-    // Thumbnail: Change picks a picture; First frame goes back to the video's own.
+    // Thumbnail: the video's first frame is used automatically. Change thumbnail picks a picture instead;
+    // Use first frame goes back to the video's own.
     const pic = el("span", { class: "s-thumb e-thumb" });
     const picFile = el("input", { type: "file", accept: "image/*", hidden: "" });
-    const changePic = el("button", { type: "button", class: "e-btn" }, "Change");
-    const resetPic = el("button", { type: "button", class: "e-btn" }, "First frame");
+    const changePic = el("button", { type: "button", class: "e-big" },
+      icon(`<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`), "Change thumbnail");
+    const resetPic = el("button", { type: "button", class: "e-btn" }, "Use first frame");
+    const cap = el("span", { class: "e-cap" });
     const note = el("div", { class: "e-note" });
     const showPic = () => {
       pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : "▶");
       resetPic.hidden = d.firstFrame || (!d.v && !d.file);
+      cap.textContent = d.customThumb ? "Thumbnail: your picture"
+        : d.thumb ? "Thumbnail: first frame of the video (automatic)"
+        : "The video's first frame becomes the thumbnail automatically.";
     };
     changePic.addEventListener("click", () => picFile.click());
     picFile.addEventListener("change", async () => {
@@ -617,8 +626,9 @@
     del.addEventListener("click", () => { d.del = !d.del; sync(); });
     body.replaceChildren(
       el("div", { class: "e-top" },
-        el("div", { class: "e-pic" }, pic, el("div", { class: "s-picbtns" }, changePic, resetPic), picFile),
-        el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, d.v ? null : fileBtn, fileInp)),
+        el("div", { class: "e-pic" }, pic, cap, picFile),
+        el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, d.v ? null : fileBtn, fileInp,
+          changePic, resetPic)),
       field("Title", title), field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, field("Order", order),
         el("label", { class: "show e-show" }, el("span", { class: "e-lbl" }, "Show"), el("span", { class: "switch" }, show, el("span")), showLbl),
@@ -652,9 +662,9 @@
     return out;
   }
   async function saveEntry() {
-    const d = entry, btn = $("#entrySave"), note = $("#entryBody .e-note");
+    const d = entry, btns = [$("#entrySave")], note = $("#entryBody .e-note");
     if (!d.v && !d.file) { note.textContent = "Choose a video file first."; return; }
-    btn.disabled = true;
+    btns.forEach((b) => { b.disabled = true; });
     try {
       if (d.v && d.del) {
         if (!confirm(`Delete "${d.v.title}" from this iPad? This cannot be undone.`)) return;
@@ -686,7 +696,7 @@
       closeEntry();
     } catch (err) {
       note.textContent = `Could not save: ${err && err.message ? err.message : err}. The iPad may be out of space.`;
-    } finally { btn.disabled = false; }
+    } finally { btns.forEach((b) => { b.disabled = false; }); }
   }
   // Back and Cancel both leave without saving. Coming from the player, the player closes too, so the list shows the change.
   function closeEntry() {
@@ -719,8 +729,7 @@
       videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
         return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false,
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }; }),
-      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
-      secs: Object.fromEntries((CFG.sections || []).map((sec) => [sec.id, sec.name]))
+      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
     };
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
@@ -729,14 +738,7 @@
 
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
-    // First: the categories. Their names are the choices in every video's Category list, the bottom bar and Home.
-    body.append(el("h4", {}, "Categories"),
-      el("p", { class: "s-hint" }, "These names appear in the bottom bar, above each group of videos, and in every video's Category list. Leave a box empty to go back to the original name."));
-    for (const sec of CFG.sections || []) {
-      const inp = el("input", { type: "text", maxlength: "40", placeholder: sec.baseName, "aria-label": `Category ${sec.baseName} name` });
-      inp.value = draft.secs[sec.id]; inp.addEventListener("input", () => { draft.secs[sec.id] = inp.value; });
-      body.append(el("div", { class: "prow" }, el("b", {}, sec.baseName), inp));
-    }
+    // Category names are not renamed here: each video picks its category from its own Category list.
     if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap an empty tile to add one."));
     const places = [];
     for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c.name}`}`]);
@@ -843,10 +845,6 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
-      const secNames = {};
-      for (const sec of CFG.sections || []) { const t = (draft.secs[sec.id] || "").trim(); if (t && t !== sec.baseName) secNames[sec.id] = t; }
-      localStorage.setItem(SEC_KEY, JSON.stringify(secNames));
-      applySectionNames();
       videos = await allMeta();
       draft = null;
       $("#settingsDlg").close();
@@ -889,6 +887,9 @@
 
   /* ---------- Start ---------- */
   async function start() {
+    // iPads (which Safari reports as a Mac with a touch screen) get room for the window buttons at the top left.
+    const ua = navigator.userAgent || "";
+    if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) document.body.classList.add("ipad");
     document.title = CFG.title; $("#title").textContent = CFG.title;
     // Lock is gone: an iPad that was locked before this update opens unlocked.
     localStorage.removeItem("kioskLocked");
