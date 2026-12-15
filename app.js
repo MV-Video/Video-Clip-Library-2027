@@ -215,8 +215,9 @@
           : emptyCard(++num, p.name, payloadDesc(p), () => openEntry(null, p.id, p.categories[0].id, 1)));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
-      // On a phone held upright the tiles sit in two rows: this many tiles across.
+      // On a phone held upright the tiles sit in two rows (three on taller phones): this many tiles across.
       cards.style.setProperty("--cols", String(Math.max(1, Math.ceil(cards.childElementCount / 2))));
+      cards.style.setProperty("--cols3", String(Math.max(1, Math.ceil(cards.childElementCount / 3))));
       row.append(el("section", { class: "group", id: `sec-${s.id}` }, el("h2", { class: "section-h" }, s.name), cards));
     }
     // One "+ Add Video" tile at the far right end: a new video for any category, chosen on its video screen.
