@@ -8,7 +8,7 @@ A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, 
 |---|---|
 | `index.html` | Page layout and styles |
 | `app.js` | Navigation, upload, on-device video storage (IndexedDB), playback, lock, idle reset |
-| `config.js` | **Edit this** to set the title, the Home sections (S&R, Medical, Agriculture, Kinetic, Airframe), payload names and categories |
+| `config.js` | **Edit this** to set the title, the Home sections (SAR, Medical, Agriculture, Kinetic, Airframe), payload names and categories |
 | `sw.js` | Service worker that keeps the app working offline. When the iPad is online it always loads the newest files, so changes show on the next open. Bump `VERSION` after any change |
 | `manifest.webmanifest`, `icons/` | Home Screen name and icon |
 | `images/` | `mv-logo.png`, the logo left of the title |

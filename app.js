@@ -18,7 +18,7 @@
       CFG.payloads.push({ id: `cus-${c.id}`, name: c.name || "New category", description: "", section: c.id, direct: true, inline: true,
         categories: [{ id: "overview", name: "Overview" }] });
     }
-    // Every category can grow past its first tiles. A category made of fixed objects (S&R, Medical...) gets a hidden
+    // Every category can grow past its first tiles. A category made of fixed objects (SAR, Medical...) gets a hidden
     // "more" place after them: once its objects all have videos, one more empty tile appears, and so on.
     for (const sec of CFG.sections) sec.hidden = hidden.has(sec.id);
     for (const sec of CFG.sections) {
@@ -148,7 +148,7 @@
   }
   applyNames();
 
-  // Category names (the sections: S&R, Medical, Agriculture...): config.js gives the defaults; Settings can rename them,
+  // Category names (the sections: SAR, Medical, Agriculture...): config.js gives the defaults; Settings can rename them,
   // saved on this iPad only. Ids stay the same, so stored videos keep their place. Every Category list, the bottom bar
   // and the Home headings read these names.
   const SEC_KEY = "kioskSectionNames";
@@ -171,7 +171,7 @@
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
-  // Home is split into sections (S&R, Medical, Agriculture, Kinetic...). Payloads with no known section go under "More" at the end.
+  // Home is split into sections (SAR, Medical, Agriculture, Kinetic...). Payloads with no known section go under "More" at the end.
   function homeSections() {
     const secs = (CFG.sections || []).map((s) => ({ ...s, payloads: CFG.payloads.filter((p) => p.section === s.id) }));
     const known = new Set(secs.map((s) => s.id));
@@ -183,7 +183,7 @@
   const shownSections = () => homeSections().filter((sec) => !sec.hidden);
 
   // Home is one row of payload squares that runs off the right edge and scrolls sideways.
-  // Each section (S&R, Medical...) is a group in that row, with its name above its squares.
+  // Each section (SAR, Medical...) is a group in that row, with its name above its squares.
   function renderHome(view) {
     const row = el("div", { class: "strip home-row" });
     // Every object on Home is numbered in order across the whole row: 1, 2, 3... (12 with the standard set).
@@ -468,7 +468,7 @@
   const lastUpload = () => { try { return JSON.parse(localStorage.getItem("kioskLastUpload")) || {}; } catch { return {}; } };
   function fillSelects(pid = state.payloadId || lastUpload().pid, cid = state.payloadId ? state.categoryId : lastUpload().cid) {
     const ps = $("#upPayload"), cs = $("#upCategory");
-    // Titles are grouped under Home's sections (S&R, Medical, Agriculture...), in Home order.
+    // Titles are grouped under Home's sections (SAR, Medical, Agriculture...), in Home order.
     ps.replaceChildren(...homeSections().map((s) => el("optgroup", { label: s.name },
       ...s.payloads.map((p) => el("option", { value: p.id }, p.name)))));
     if (pid) ps.value = pid;
@@ -593,7 +593,7 @@
   // Nothing is stored until Save. Back and Cancel throw the edit away. The record written is the same shape Settings
   // writes, so nothing about how videos are stored on the iPad changes.
   let entry = null;
-  // Category in the entry is one of Home's sections (S&R, Medical, Agriculture, Kinetic, Airframe), and Order is which
+  // Category in the entry is one of Home's sections (SAR, Medical, Agriculture, Kinetic, Airframe), and Order is which
   // object in that section the video sits in: 1 is the first object of the section, 2 the next, and so on.
   // A section with one "inline" payload (Airframe) keeps its videos in order inside that payload;
   // every other section has one object per payload, each holding one video.
