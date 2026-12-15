@@ -292,6 +292,8 @@
   .prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
   .prow b { font-size: 17px; }
   #settingsDlg .s-hint { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+  #settingsDlg .s-bullets { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
+  #settingsDlg .s-bullets li + li { margin-top: 2px; }
   @media (max-width: 900px) {
     .srow { grid-template-columns: 64px 96px minmax(0, 1fr) 64px 76px; }
     .srow .s-thumb { width: 96px; }
@@ -359,7 +361,9 @@
     #entryDlg .e-row { gap: 16px; flex-wrap: wrap; }
     #entryDlg input[type=number] { width: 80px; font-size: 16px; padding: 10px; }
     /* Settings: each video becomes a compact two-column card instead of one wide row. */
-    #settingsDlg { width: 96vw; }
+    /* Phones: Settings starts about 1/15 of the screen lower, below the iPhone's status bar and camera. */
+    #settingsDlg { width: 96vw; margin-top: calc(env(safe-area-inset-top) + 6.7vh); margin-bottom: auto;
+      max-height: calc(100vh - env(safe-area-inset-top) - 6.7vh - env(safe-area-inset-bottom) - 10px); }
     #settingsDlg .s-head { padding: 16px 16px 4px; }
     #settingsDlg .s-body { padding: 4px 16px 10px; }
     #settingsDlg .actions { padding: 10px 16px 14px; }
