@@ -43,6 +43,15 @@
   .admin button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
   .admin button.icon { display: grid; place-items: center; padding: 8px 12px; }
   .admin button.icon svg { width: 24px; height: 24px; display: block; }
+  /* Settings is the only control in the top bar, so its touch area is much bigger than the button you see:
+     it runs the full height of the bar, from the top edge to the gray line, and out to the right edge of the screen.
+     The bar itself is the anchor (the button is not positioned), so the area always matches the bar's height.
+     The left part of the bar and the middle are left alone; iPadOS still moves the window from its own handle. */
+  header { position: relative; }
+  #settingsBtn { min-width: 56px; min-height: 48px; }
+  #settingsBtn svg { width: 26px; height: 26px; }
+  #settingsBtn::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 180px; }
+  #settingsBtn:active { background: var(--panel-2); }
   body.locked .admin { display: none; }
 
   html, body { overflow: hidden; }
@@ -313,6 +322,9 @@
     .admin button { padding: 7px 10px; font-size: 14px; border-radius: 10px; }
     .admin button.icon { padding: 5px 8px; }
     .admin button.icon svg { width: 20px; height: 20px; }
+    #settingsBtn { min-width: 44px; min-height: 40px; }
+    #settingsBtn svg { width: 22px; height: 22px; }
+    #settingsBtn::after { width: 120px; }
     main { padding: 6px 16px 10px; }
     .strip { gap: 14px; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; }
     .home-row .group + .group, .home-row .add-group { padding-left: 14px; }
