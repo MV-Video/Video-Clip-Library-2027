@@ -43,7 +43,7 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - change its **category** (it can move to another payload too),
 - **rename** its title and give it a short **description** (shown under the title on the clip's card),
 - set its **order** number within its category (1 plays/shows first; a tie goes to the one you just renumbered),
-- pick **Hidden** as its Category to take it off the kiosk. A hidden video does not appear or play on any screen visitors see and Hidden is not in the bottom bar, but the video is kept and listed under **Hidden videos** in Settings; tap **Open** there and pick a category,
+- pick **\* HIDDEN \*** (the last choice) as its Category to take it off the kiosk. A hidden video does not appear or play on any screen visitors see and Hidden is not in the bottom bar, but the video is kept and listed under **Hidden videos** in Settings; tap **Open** there and pick a category,
 - **Change** its thumbnail to a picture from the Photo Library (or Files). The picture is trimmed to fit the 16:9 tile. **First frame** puts back the video's own thumbnail, which is its first frame,
 - **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
 

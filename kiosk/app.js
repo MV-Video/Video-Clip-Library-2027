@@ -650,10 +650,10 @@
     const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
     title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
     const place = el("select", {});
-    // The last choice, Hidden, is not a place on Home: a video put there is kept on this device but shows nowhere,
+    // The last choice, * HIDDEN * (always at the bottom of the list), is not a place on Home: a video put there is kept on this device but shows nowhere,
     // not on Home and not in the bottom bar. Settings lists it under Hidden videos; picking a category brings it back.
     place.replaceChildren(...homeSections().map((sec) => el("option", { value: sec.id }, sec.hidden ? `${sec.name} (hidden)` : sec.name)),
-      el("option", { value: HIDDEN_CAT }, "Hidden"));
+      el("option", { value: HIDDEN_CAT }, "* HIDDEN *"));
     place.value = d.show ? d.section : HIDDEN_CAT;
     place.addEventListener("change", () => {
       d.show = place.value !== HIDDEN_CAT; showHidden();
