@@ -826,11 +826,12 @@
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
     body.append(el("h4", {}, "Categories"),
-      el("p", { class: "s-hint" }, "These are the groups on the main screen and the choices in each video's Category list. " +
-        "Categories and Restricted checkboxes are saved on each device separately, so set them up on every device that needs them. " +
-        "Restricted: every video in that category shows a red circle with a line through it and will not play " +
-        "(to change one of those videos, untick Restricted, edit the video, then tick it again). " +
-        "Hide takes a category off the main screen and the bottom bar without deleting its videos; Unhide brings it back."));
+      el("ul", { class: "s-hint s-bullets" },
+        ...["Indicate the Category Titles in the main screen.",
+            "Those Category Titles will be selectable in the Category List when adding a Video.",
+            "Categories and Restricted options need to be set and saved on each device.",
+            "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
+            "Videos in a Hidden Category are invisible, not deleted, until Unhidden."].map((t) => el("li", {}, t))));
     const list = el("div", { class: "cat-list" });
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
