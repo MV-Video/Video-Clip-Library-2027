@@ -583,7 +583,15 @@
     $("#upTitle").value = "";
     render();
   });
-  function openUpload(pid, cid) { fillSelects(pid, cid); $("#status").textContent = ""; $("#uploadDlg").showModal(); }
+  // The on-screen keyboard stays down until a text box is tapped. Opening a dialog focuses its first control
+  // (in Settings that is a category name box), and closing one puts focus back where it was (a Settings box
+  // under a video screen opened from Hidden videos); either would bring the keyboard up untouched. So a text box
+  // given focus that way gives it up again.
+  const typingField = (n) => n && (n.tagName === "TEXTAREA" || (n.tagName === "INPUT" && !/^(checkbox|radio|button|submit|file|range|color)$/.test(n.type)));
+  const dropTypingFocus = () => { if (typingField(document.activeElement)) document.activeElement.blur(); };
+  function showDlg(dlg) { dlg.showModal(); dropTypingFocus(); }
+  document.querySelectorAll("dialog").forEach((dlg) => dlg.addEventListener("close", dropTypingFocus));
+  function openUpload(pid, cid) { fillSelects(pid, cid); $("#status").textContent = ""; showDlg($("#uploadDlg")); }
 
   document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
@@ -623,7 +631,7 @@
       : { v: null, file: null, title: "", description: "", section, order, show: true, del: false,
           thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: anyCat ? null : homeNumber(pid, slot), anyCat };
     renderEntry();
-    $("#entryDlg").showModal();
+    showDlg($("#entryDlg"));
   }
   // The object's number on Home (1-15), for the heading of a new entry.
   function homeNumber(pid, slot) {
@@ -840,7 +848,7 @@
     $("#settingsDevice").textContent = DEVICE;
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
-    $("#settingsDlg").showModal();
+    showDlg($("#settingsDlg"));
   }
 
   function renderSettings() {
@@ -868,8 +876,8 @@
     const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
     add.addEventListener("click", () => {
       draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, hidden: false, count: 0, fresh: true });
+      // The new row's name box is left for a tap, so the keyboard doesn't pop up on its own.
       renderSettings();
-      const inputs = body.querySelectorAll(".cat-row input[type=text]"); inputs[inputs.length - 1].focus();
     });
     body.append(list, add);
     // Hidden videos: switched to Hidden on their video screen, so they show nowhere else. Open brings up that screen.
