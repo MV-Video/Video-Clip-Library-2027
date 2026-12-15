@@ -10,7 +10,7 @@ window.KIOSK_CONFIG = {
   // "description" is the short line under the payload's name on Home. It can also be changed in Settings (gear button),
   // which saves the change on that iPad only.
   sections: [
-    { id: "sr",      name: "S&R" },
+    { id: "sr",      name: "SAR" },
     { id: "medical", name: "Medical" },
     { id: "agriculture", name: "Agriculture" },
     { id: "kinetic", name: "Kinetic" },
