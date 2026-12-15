@@ -65,6 +65,18 @@
   const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
   const catIndex = (v) => { const p = payload(v.payloadId); const i = p ? p.categories.findIndex((c) => c.id === v.categoryId) : -1; return i < 0 ? 1e6 : i; };
   const byPlace = (a, b) => (catIndex(a) - catIndex(b)) || ((ord(a) - ord(b)) || 0) || byTitle(a, b);
+  // Restricted categories are ticked in Settings (the gear), saved on this device only. Every video in a restricted
+  // category shows a red circle with a line through it on the kiosk, in place of its thumbnail, and never plays.
+  // The videos themselves are unchanged and can still be edited from Settings.
+  const RESTR_KEY = "kioskRestricted";
+  const restrictedSecs = () => { try { return JSON.parse(localStorage.getItem(RESTR_KEY)) || {}; } catch { return {}; } };
+  const isRestricted = (v) => { const p = payload(v.payloadId); return !!restrictedSecs()[(p && p.section) || "more"]; };
+  const RESTRICTED_PIC = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#1f2937"/>` +
+    `<circle cx="80" cy="45" r="30" fill="none" stroke="#dc2626" stroke-width="8"/>` +
+    `<line x1="58.8" y1="23.8" x2="101.2" y2="66.2" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/></svg>`);
+  const thumbOf = (v) => (isRestricted(v) ? RESTRICTED_PIC : v.thumb);
+  const subOf = (v) => (isRestricted(v) ? "Restricted" : fmtDur(v.duration) || "\u00a0");
   const vidsFor = (pid, cid) => videos.filter((v) => !v.hidden && v.payloadId === pid && (cid == null || v.categoryId === cid)).sort(byPlace);
 
   // Payload descriptions: config.js gives the default; Settings can change it, saved on this iPad only.
@@ -147,7 +159,7 @@
         // each one the same size and look as every other object.
         if (p.inline) {
           const vs = vidsFor(p.id);
-          for (const v of vs) cards.append(objCard(++num, [v.thumb], v.title, null, fmtDur(v.duration) || "\u00a0", () => play(v)));
+          for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], v.title, null, subOf(v), isRestricted(v) ? null : () => play(v)));
           for (let i = vs.length; i < MIN_SLOTS; i++) {
             const n = ++num;
             cards.append(objCard(n, [], `Video ${n}`, null, "0 videos", () => openEntry(null, p.id, p.categories[0].id, i + 1), true));
@@ -158,7 +170,7 @@
         // empty, tapping opens a new video entry for it (unlocked only).
         const v = vidsFor(p.id)[0];
         cards.append(v
-          ? objCard(++num, [v.thumb], v.title, v.description || payloadDesc(p), fmtDur(v.duration) || "\u00a0", () => play(v))
+          ? objCard(++num, [thumbOf(v)], v.title, v.description || payloadDesc(p), subOf(v), isRestricted(v) ? null : () => play(v))
           : objCard(++num, [], p.name, payloadDesc(p), "0 videos", () => openEntry(null, p.id, p.categories[0].id, 1), true));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
@@ -197,6 +209,8 @@
       desc ? el("div", { class: "desc" }, desc) : null,
       el("div", { class: "sub" }, sub)];
     if (slot && document.body.classList.contains("locked")) return el("div", { class: "card obj slot", "aria-disabled": "true" }, ...kids);
+    // A Restricted video: shown, but nothing happens when it is tapped.
+    if (!onclick) return el("div", { class: "card obj restricted", "aria-disabled": "true" }, ...kids);
     return el("button", { class: "card obj", type: "button", onclick }, ...kids);
   }
 
@@ -260,8 +274,8 @@
     for (const c of p.categories) {
       const vs = vidsFor(p.id, c.id), n = vs.length;
       // One clip shows its thumbnail; more than one shows up to three thumbnails stepped like a pile of cards.
-      const pic = n > 1 ? stack(vs.map((v) => v.thumb), "small")
-                : n === 1 ? (vs[0].thumb ? el("img", { class: "thumb", src: vs[0].thumb, alt: "" }) : el("span", { class: "ph" }, "▶"))
+      const pic = n > 1 ? stack(vs.map(thumbOf), "small")
+                : n === 1 ? (thumbOf(vs[0]) ? el("img", { class: "thumb", src: thumbOf(vs[0]), alt: "" }) : el("span", { class: "ph" }, "▶"))
                 : null;
       list.append(el("button", { class: "row", type: "button", onclick: () => go({ payloadId: p.id, categoryId: c.id }) },
         pic, c.name, el("span", { class: "count" }, n === 1 ? "1 video" : `${n} videos`), el("span", { class: "chev" }, "›")));
@@ -306,11 +320,13 @@
   function clipCards(p, c, vs) {
     const out = [];
     for (const v of vs) {
-      out.push(el("button", { class: "card clip", type: "button", onclick: () => play(v) },
-        v.thumb ? el("img", { class: "thumb16", src: v.thumb, alt: "" }) : el("span", { class: "ph16" }, "▶"),
+      const kids = [thumbOf(v) ? el("img", { class: "thumb16", src: thumbOf(v), alt: "" }) : el("span", { class: "ph16" }, "▶"),
         el("div", { class: "label" }, v.title),
         v.description ? el("div", { class: "desc" }, v.description) : null,
-        el("div", { class: "dur" }, fmtDur(v.duration) || "\u00a0")));
+        el("div", { class: "dur" }, subOf(v))];
+      out.push(isRestricted(v)
+        ? el("div", { class: "card clip restricted", "aria-disabled": "true" }, ...kids)
+        : el("button", { class: "card clip", type: "button", onclick: () => play(v) }, ...kids));
     }
     // Empty slots never play. Unlocked, tapping one opens a new entry for that one video; locked, they do nothing.
     const locked = document.body.classList.contains("locked");
@@ -344,7 +360,7 @@
   /* ---------- Playback ---------- */
   let currentUrl = null, playingVideo = null;
   async function play(v) {
-    if (!v || v.hidden) return;
+    if (!v || v.hidden || isRestricted(v)) return;
     const blob = await getBlob(v.id);
     if (!blob) { alert("This video file is missing. Please upload it again."); return; }
     if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -730,7 +746,8 @@
       videos: sorted.map((v) => { const k = placeKey(v); seen[k] = (seen[k] || 0) + 1;
         return { v, title: v.title, description: v.description || "", place: k, order: seen[k], startOrder: seen[k], show: !v.hidden, del: false,
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }; }),
-      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)]))
+      desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
+      restr: { ...restrictedSecs() }
     };
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
@@ -739,7 +756,16 @@
 
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
-    // Category names are not renamed here: each video picks its category from its own Category list.
+    // First: which categories are Restricted. Category names are not renamed here.
+    body.append(el("h4", {}, "Restricted categories"),
+      el("p", { class: "s-hint" }, "Every video in a ticked category shows a red circle with a line through it on the kiosk, and will not play. You can still edit those videos below."));
+    const rl = el("div", { class: "restr-list" });
+    for (const sec of homeSections()) {
+      const cb = el("input", { type: "checkbox" }); cb.checked = !!draft.restr[sec.id];
+      cb.addEventListener("change", () => { if (cb.checked) draft.restr[sec.id] = true; else delete draft.restr[sec.id]; });
+      rl.append(el("label", { class: "restr-item" }, cb, el("span", {}, sec.name)));
+    }
+    body.append(rl);
     if (!draft.videos.length) body.append(el("h4", {}, "Videos"), el("div", { class: "empty" }, "No videos stored yet. Tap an empty tile to add one."));
     const places = [];
     for (const p of CFG.payloads) for (const c of p.categories) places.push([`${p.id}|${c.id}`, `${secName(p)} › ${p.direct ? p.name : `${p.name} › ${c.name}`}`]);
@@ -846,6 +872,7 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
+      localStorage.setItem(RESTR_KEY, JSON.stringify(draft.restr));
       videos = await allMeta();
       draft = null;
       $("#settingsDlg").close();
