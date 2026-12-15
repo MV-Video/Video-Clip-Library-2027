@@ -43,6 +43,15 @@
   .admin button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
   .admin button.icon { display: grid; place-items: center; padding: 8px 12px; }
   .admin button.icon svg { width: 24px; height: 24px; display: block; }
+  /* Settings is the only control in the top bar, so its touch area is much bigger than the button you see:
+     it runs the full height of the bar, from the top edge to the gray line, and out to the right edge of the screen.
+     The bar itself is the anchor (the button is not positioned), so the area always matches the bar's height.
+     The left part of the bar and the middle are left alone; iPadOS still moves the window from its own handle. */
+  header { position: relative; }
+  #settingsBtn { min-width: 56px; min-height: 48px; }
+  #settingsBtn svg { width: 26px; height: 26px; }
+  #settingsBtn::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 180px; }
+  #settingsBtn:active { background: var(--panel-2); }
   body.locked .admin { display: none; }
 
   html, body { overflow: hidden; }
@@ -194,7 +203,7 @@
   #status { margin-top: 14px; min-height: 24px; color: var(--accent); font-size: 17px; }
   #settingsDlg .storage { color: var(--muted); font-size: 14px; margin-right: auto; align-self: center; flex: 1 1 260px; line-height: 1.35; }
 
-  /* Settings: every video on this iPad, with its place, title, description, order and show/hide. */
+  /* Settings: categories (name, Restricted, Hide / Unhide) and the list of hidden videos. */
   #settingsDlg { width: min(760px, 96vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
   #settingsDlg[open] { display: flex; }
   #settingsDlg .s-head { padding: 22px 26px 6px; }
@@ -272,14 +281,27 @@
   #entryDlg label.e-field > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 16px; }
   #entryDlg input[type=number] { width: 110px; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); text-align: center; }
   #entryDlg .e-row { display: flex; align-items: flex-end; gap: 28px; }
-  #entryDlg .e-show { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 16px; color: var(--muted); }
+  #entryDlg .e-show { display: flex; align-items: flex-end; margin: 0; }
+  #entryDlg .e-vishint { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.35; }
+  #entryDlg .e-vishint[hidden] { display: none; }
+  /* Hide / Unhide button: Hide is a plain gray button; Unhide (the item is hidden) is outlined in blue. */
+  .hide-btn { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px;
+    padding: 9px 14px; font-size: 15px; font-weight: 600; min-width: 84px; }
+  .hide-btn.on { background: transparent; border-color: var(--accent); color: var(--accent); }
+  .hide-btn:disabled { opacity: .45; }
+  #entryDlg .hide-btn { border-radius: 12px; padding: 12px 16px; font-size: 16px; min-width: 96px; }
   #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
   /* Settings: the categories, one row each: name, Restricted, video count, Remove. */
   .cat-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
-  .cat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px auto; gap: 14px; align-items: center; }
-  .cat-row.hid > :not(.cat-hide) { opacity: .45; }
-  .cat-row .cat-hide { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 9px 14px; font-size: 15px; font-weight: 600; min-width: 84px; }
-  .cat-row .cat-hide.on { background: transparent; border-color: var(--accent); color: var(--accent); }
+  /* The name field is 30% narrower than the full width it used to take (about 270px on iPad, was about 385px). */
+  .cat-row { display: grid; grid-template-columns: minmax(0, 270px) auto 84px auto; justify-content: space-between; gap: 14px; align-items: center; }
+  .cat-row.hid > :not(.hide-btn) { opacity: .45; }
+  /* Settings: Hidden videos, each with Open to bring up its video screen. */
+  .hid-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
+  .hid-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
+  .hid-row .hid-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hid-row .hid-cat { color: var(--muted); font-size: 14px; }
+  .hid-row .hid-open { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 600; }
   .cat-row .cat-count { color: var(--muted); font-size: 14px; text-align: right; }
   .cat-row .s-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 9px 12px; font-size: 15px; font-weight: 600; }
   .cat-row .s-del:disabled { opacity: .35; border-color: var(--panel-2); color: var(--muted); }
@@ -313,6 +335,9 @@
     .admin button { padding: 7px 10px; font-size: 14px; border-radius: 10px; }
     .admin button.icon { padding: 5px 8px; }
     .admin button.icon svg { width: 20px; height: 20px; }
+    #settingsBtn { min-width: 44px; min-height: 40px; }
+    #settingsBtn svg { width: 22px; height: 22px; }
+    #settingsBtn::after { width: 120px; }
     main { padding: 6px 16px 10px; }
     .strip { gap: 14px; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; }
     .home-row .group + .group, .home-row .add-group { padding-left: 14px; }
@@ -374,6 +399,7 @@
     .prow { grid-template-columns: 1fr; gap: 4px; }
     .cat-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
     .cat-row .cat-count { display: none; }
+    .cat-row .hide-btn { min-width: 0; padding: 8px 10px; font-size: 14px; }
     .restr-item { font-size: 14px; }
   }
   /* Phone card size: portrait shows about two objects; landscape sizes them by height so a whole card fits. */
@@ -416,9 +442,10 @@
     nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
     nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
   }
-  /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons sit at the top left at every
-     window size, so the logo keeps its gap even in a small window, and the player's Back arrow and title sit below them. */
-  body.ipad .brand { margin-left: 112px; }
+  /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons end about 100px from the left
+     edge. The logo and title start 120px in (28px header padding + 92px), half the old gap to the buttons, and keep
+     that gap at every window size. The player's Back arrow and title sit below the buttons. */
+  body.ipad .brand { margin-left: 92px; }
   body.ipad #player .close { top: calc(50px + env(safe-area-inset-top)); }
   body.ipad #player .vtitle { top: calc(63px + env(safe-area-inset-top)); }
 </style>
