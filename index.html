@@ -516,6 +516,8 @@
   @media (max-height: 500px) and (orientation: landscape) {
     /* Tile picture height = screen height minus the header, group title, tile text and bottom bar. */
     :root { --phone-card: clamp(120px, calc((100vh - 216px) * 4 / 3), 280px); }
+    /* The thinner bottom bar below leaves about 10px more height, plus the home-indicator gap it now fills: the tiles use it. */
+    :root { --phone-card: clamp(120px, calc((100vh - 206px + min(env(safe-area-inset-bottom) * 1.2, 25px)) * 4 / 3), 280px); }
     .section-h { margin: 2px 0 6px; }
     main { padding-top: 4px; padding-bottom: 4px; }
     .card .label { padding: 6px 12px 4px; }
@@ -525,12 +527,17 @@
        area below the buttons is halved too; the buttons still sit above it. */
     nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
     nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
+    /* Thinner still: the bar reaches the bottom edge of the screen (filling the home-indicator gap the page keeps
+       there), with less space around its titles; the titles stay just above the home indicator. */
+    nav#crumbs { padding-top: 2px; margin-bottom: calc(-1 * env(safe-area-inset-bottom));
+      padding-bottom: max(2px, calc(env(safe-area-inset-bottom) - 12px)); }
+    nav#crumbs button.chip { padding-top: 4px; padding-bottom: 4px; }
   }
   /* Phone held upright: a slim category bar right at the bottom of the screen, with the same space below its titles
      as above them, so the tiles show more of their text. */
   @media (max-width: 600px) and (orientation: portrait) {
-    nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: 3px; }
-    nav#crumbs button.chip { padding-top: 5px; padding-bottom: 5px; line-height: 1.15; }
+    nav#crumbs { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+    nav#crumbs button.chip { padding-top: 6px; padding-bottom: 6px; line-height: 1.15; }
   }
   /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons end about 100px from the left
      edge. The logo and title start 120px in (28px header padding + 92px), half the old gap to the buttons, and keep
