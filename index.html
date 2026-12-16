@@ -355,6 +355,20 @@
   .bk-row .bk-send { background: var(--accent); border: 0; color: #0b1220; border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 600; }
   .bk-all { margin-top: 10px; align-self: flex-start; }
   .bk-note { color: var(--muted); font-size: 14px; margin: 8px 0 10px; min-height: 18px; line-height: 1.4; }
+  /* Backup and new device setup sits last in Settings, below a dividing line. */
+  #settingsDlg .s-divider { border: 0; border-top: 2px solid var(--panel-2); margin: 22px 0 4px; }
+  .bk-setup { background: var(--accent); border-color: var(--accent); color: #0b1220; }
+  .bk-what { margin: 6px 0 4px; }
+  .bk-what-h { font-weight: 700; font-size: 15px; color: var(--text); margin-bottom: 2px; }
+  .bk-row.bk-one .bk-name { font-weight: 700; }
+  .bk-sub { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+  .bk-check-h { color: var(--text); font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .bk-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .bk-check li { display: grid; grid-template-columns: 22px minmax(0, 1fr); color: var(--text); font-size: 15px; }
+  .bk-check .mk { font-weight: 700; }
+  .bk-check .ok .mk { color: #22c55e; }
+  .bk-check .todo .mk { color: var(--muted); }
+  .bk-check .bad .mk, .bk-check .bad { color: var(--danger); }
   @media (max-width: 520px) {
     .bk-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
     .bk-row .bk-info { grid-column: 1; grid-row: 2; text-align: left; }

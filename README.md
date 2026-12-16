@@ -54,12 +54,14 @@ Each category row in Settings has its name box, two checkboxes under the heading
 
 The bottom of Settings shows how many videos are stored and how much space they use.
 
-## Backup: move settings and videos to another iPad or iPhone
+**Video guidelines:** keep each video to 30 seconds or less, and the library to about 20 videos. The kiosk doesn't check these; they keep backups small and quick to AirDrop.
 
-At the bottom of Settings, under **Backup**:
+## Backup and new device setup
 
-- **Export backup for import** makes a list of files: one **Settings** file (`.json`: category names and order, Restricted and Hidden, payload names and descriptions) and one file per category (`.mvkiosk`) holding that category's videos with their titles, descriptions, order and thumbnails. The video files are copied byte for byte, never re-encoded. On iPad and iPhone, tap **Share** beside a file and pick AirDrop or Save to Files; on a computer, **Download**. One file per category keeps each transfer small, and if one fails only that file needs sending again.
-- **Import backup** (on the other device): tap it, then **Choose File**, and pick one or more backup files (AirDropped files land in Files > Downloads). A Settings file applies its settings; a category file adds that category (if the device doesn't have it) and its videos. Importing the same file twice doesn't store a video twice, and a file that arrived cut short is refused with a message. Import saves right away and the page reloads.
+At the very bottom of Settings, below a dividing line. Under the two buttons, a bulleted list says what each one does before you tap it.
+
+- **Export backup** (on the device that has the videos) changes nothing; it lists files to send. First is **Everything**: one `.mvkiosk` file with the settings (category names and order, Restricted, Under Development and Hidden, payload names and descriptions) and every category's videos with their titles, descriptions, order and thumbnails. Below it are the same contents as separate files: one **Settings** file (`.json`) and one file per category (`.mvkiosk`), for a big library or to resend one category. Videos are copied byte for byte, never re-encoded. On iPad and iPhone tap **Share** and pick AirDrop or Save to Files; on a computer, **Download**.
+- **Set up a new device** (on the new device, after opening the kiosk link): tap it and pick the Everything file (AirDropped files land in Files > Downloads), or the Settings file and category files together. It adds the settings, then the videos. Videos already on the device aren't stored twice, nothing is deleted, and a file that arrived cut short is refused with a message. It saves right away, the page reloads, and a **New device checklist** shows what came across (✓) and any category files still to import (○).
 
 The top of Settings also holds the short **description** under each payload's name on Home (defaults come from `config.js`).
 
