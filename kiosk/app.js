@@ -967,7 +967,8 @@
             "Categories, Restricted and Under Development options need to be set and saved on each device.",
             "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
             "Tiles in an Under Development Category show a green circle and square in place of their pictures and are titled Under Development; their videos still play.",
-            "Every Category is shown by default. Hide leaves a Category and its videos off the Home Screen, not deleted, until you tap Unhide."].map((t) => el("li", {}, t))));
+            "Every Category is shown by default. Hide leaves a Category and its videos off the Home Screen, not deleted, until you tap Unhide.",
+            "Keep each video to 30 seconds or less, and the library to about 20 videos. These are guidelines; the kiosk doesn't check them."].map((t) => el("li", {}, t))));
     // One heading over both checkbox columns: Restricted (left, red) and Under Development (right, green).
     const list = el("div", { class: "cat-list" },
       el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),

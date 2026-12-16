@@ -54,6 +54,8 @@ Each category row in Settings has its name box, two checkboxes under the heading
 
 The bottom of Settings shows how many videos are stored and how much space they use.
 
+**Video guidelines:** keep each video to 30 seconds or less, and the library to about 20 videos. The kiosk doesn't check these; they keep backups small and quick to AirDrop.
+
 ## Backup and new device setup
 
 At the very bottom of Settings, below a dividing line. Under the two buttons, a bulleted list says what each one does before you tap it.
