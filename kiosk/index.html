@@ -309,10 +309,18 @@
   .hide-btn:disabled { opacity: .45; }
   #entryDlg .hide-btn { border-radius: 12px; padding: 12px 16px; font-size: 16px; min-width: 96px; }
   #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
-  /* Settings: the categories, one row each: name, Restricted, video count, Remove. */
+  /* Settings: the categories, one row each: name, the Restricted and Under Development checkboxes, Hide. */
   .cat-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
   /* The name field is 30% narrower than the full width it used to take (about 270px on iPad, was about 385px). */
-  .cat-row { display: grid; grid-template-columns: minmax(0, 270px) auto 84px auto; justify-content: space-between; gap: 14px; align-items: center; }
+  .cat-row { display: grid; grid-template-columns: minmax(0, 270px) 150px 96px; justify-content: space-between; gap: 14px; align-items: center; }
+  /* The two checkbox columns share one heading; each box sits centered in its half. */
+  .cat-flags { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; }
+  .cat-flags input { width: 26px; height: 26px; margin: 0; }
+  .cat-flags .flag-restr { accent-color: #dc2626; }
+  .cat-flags .flag-dev { accent-color: #16a34a; }
+  .cat-head { align-items: end; margin-bottom: -4px; }
+  .cat-head .cat-flags-h { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; }
+  .cat-row .hide-btn { width: 100%; min-width: 0; }
   .cat-row.hid > :not(.hide-btn) { opacity: .45; }
   /* Settings: Hidden videos, each with Open to bring up its video screen. */
   .hid-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
@@ -320,13 +328,12 @@
   .hid-row .hid-title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hid-row .hid-cat { color: var(--muted); font-size: 14px; }
   .hid-row .hid-open { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 600; }
-  .cat-row .cat-count { color: var(--muted); font-size: 14px; text-align: right; }
   .cat-row .s-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 10px; padding: 9px 12px; font-size: 15px; font-weight: 600; }
   .cat-row .s-del:disabled { opacity: .35; border-color: var(--panel-2); color: var(--muted); }
   .cat-add { margin-top: 4px; background: transparent; border: 2px dashed var(--accent); color: var(--accent); border-radius: 12px; padding: 10px 18px; font-size: 17px; font-weight: 600; }
-  .restr-item { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--text); }
-  .restr-item input { width: 26px; height: 26px; margin: 0; accent-color: #dc2626; flex: none; }
   div.card.restricted:active { transform: none; }
+  /* Under Development: the empty-object picture in green, on dark. */
+  .objpic.dev { background: #1f2937; }
   #entryDlg .e-gone { color: var(--danger); margin-top: 12px; font-size: 16px; }
   #entryDlg .e-note { color: var(--danger); margin-top: 12px; min-height: 20px; font-size: 16px; }
   .prow { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; }
@@ -416,10 +423,16 @@
     .srow .s-thumb { width: 96px; }
     .srow .s-text, .srow .s-place { grid-column: 1 / -1; }
     .prow { grid-template-columns: 1fr; gap: 4px; }
-    .cat-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
-    .cat-row .cat-count { display: none; }
-    .cat-row .hide-btn { min-width: 0; padding: 8px 10px; font-size: 14px; }
-    .restr-item { font-size: 14px; }
+    .cat-row { grid-template-columns: minmax(0, 1fr) 104px 76px; gap: 8px; }
+    .cat-head .cat-flags-h { font-size: 12px; }
+    .cat-row .hide-btn { padding: 8px 6px; font-size: 14px; }
+  }
+  /* Smallest phones (iPhone SE): narrower checkbox and Hide columns, so the name box keeps room. */
+  @media (max-width: 360px) {
+    .cat-row { grid-template-columns: minmax(0, 1fr) 72px 62px; gap: 6px; }
+    .cat-flags input { width: 24px; height: 24px; }
+    .cat-head .cat-flags-h { font-size: 11px; }
+    .cat-row .hide-btn { padding: 8px 2px; font-size: 13px; }
   }
   /* Phone card size: portrait shows about two objects; landscape sizes them by height so a whole card fits. */
   @media (max-width: 600px) {

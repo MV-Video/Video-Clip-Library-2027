@@ -47,6 +47,11 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - **Change** its thumbnail to a picture from the Photo Library (or Files). The picture is trimmed to fit the 16:9 tile. **First frame** puts back the video's own thumbnail, which is its first frame,
 - **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
 
+Each category row in Settings has its name box, two checkboxes under the heading **Restricted and Under Development**, and **Hide**:
+
+- **Restricted** (left, red): every tile in the category shows a red circle with a line through it and does nothing when tapped.
+- **Under Development** (right, green): every tile in the category shows the empty-object picture (a square in a circle) in green, in place of its thumbnail, and reads "Under Development". Its videos still play and its empty tiles still add videos. If both are ticked, Restricted wins.
+
 The bottom of Settings shows how many videos are stored and how much space they use.
 
 The top of Settings also holds the short **description** under each payload's name on Home (defaults come from `config.js`).

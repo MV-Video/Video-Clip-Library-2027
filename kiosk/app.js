@@ -109,8 +109,20 @@
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#1f2937"/>` +
     `<circle cx="80" cy="45" r="30" fill="none" stroke="#dc2626" stroke-width="8"/>` +
     `<line x1="58.8" y1="23.8" x2="101.2" y2="66.2" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/></svg>`);
-  const thumbOf = (v) => (isRestricted(v) ? RESTRICTED_PIC : v.thumb);
-  const subOf = (v) => (isRestricted(v) ? "Restricted" : fmtDur(v.duration) || "\u00a0");
+  // Under Development categories are ticked in Settings beside Restricted, saved on this device only. Every tile in one
+  // shows the empty-object picture (a square in a circle) in green, in place of its thumbnail. Its videos still play and
+  // its empty tiles still add videos. A category that is both Restricted and Under Development shows as Restricted.
+  const DEV_KEY = "kioskUnderDev";
+  const devSecs = () => { try { return JSON.parse(localStorage.getItem(DEV_KEY)) || {}; } catch { return {}; } };
+  const isDevSec = (secId) => !!devSecs()[secId] && !restrictedSecs()[secId];
+  const isDev = (v) => { const p = payload(v.payloadId); return isDevSec((p && p.section) || "more"); };
+  const DEV_GREEN = "#22c55e", DEV_BG = "#1f2937";
+  const DEV_PIC = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="${DEV_BG}"/>` +
+    `<circle cx="80" cy="60" r="26" fill="none" stroke="${DEV_GREEN}" stroke-width="4.5"/>` +
+    `<rect x="67.5" y="47.5" width="25" height="25" rx="3.5" fill="${DEV_GREEN}"/></svg>`);
+  const thumbOf = (v) => (isRestricted(v) ? RESTRICTED_PIC : isDev(v) ? DEV_PIC : v.thumb);
+  const subOf = (v) => (isRestricted(v) ? "Restricted" : isDev(v) ? "Under Development" : fmtDur(v.duration) || "\u00a0");
   const vidsFor = (pid, cid) => videos.filter((v) => !v.hidden && v.payloadId === pid && (cid == null || v.categoryId === cid)).sort(byPlace);
 
   // Payload descriptions: config.js gives the default; Settings can change it, saved on this iPad only.
@@ -192,9 +204,11 @@
       const cards = el("div", { class: "group-cards" });
       // In a Restricted category every tile, empty ones too, shows the red circle with a line through it and does nothing when tapped.
       const locked = !!restrictedSecs()[s.id];
+      // In an Under Development category the empty tiles show the same picture in green.
+      const dev = isDevSec(s.id);
       const emptyCard = (n, label, desc, open) => locked
         ? objCard(n, [RESTRICTED_PIC], label, desc, "Restricted", null)
-        : objCard(n, [], label, desc, "0 videos", open, true);
+        : objCard(n, [], label, desc, "0 videos", open, true, dev);
       for (const p of s.payloads) {
         // An "inline" payload (Airframe) has no card of its own: its videos and empty slots sit right on Home,
         // each one the same size and look as every other object.
@@ -248,12 +262,14 @@
 
   // The gray picture every object shows until it has a video: a square in a circle, with a + in the square when
   // a video can be added (unlocked), and the object's number under it. All the same plain mid-tone gray.
-  function emptyPic(num, wide, hasVideo) {
+  // dev: the category is Under Development, so the same picture is green on dark.
+  function emptyPic(num, wide, hasVideo, dev) {
     const plus = !hasVideo && !document.body.classList.contains("locked");
-    const svg = `<svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="62" fill="none" stroke="#fff" stroke-width="10" opacity=".85"/>` +
-      `<rect x="40" y="40" width="60" height="60" rx="8" fill="#fff" opacity=".85"/>` +
-      (plus ? `<path d="M70 52v36M52 70h36" stroke="#6b7280" stroke-width="8" stroke-linecap="round"/>` : "") + `</svg>`;
-    const pic = el("span", { class: wide ? "objpic wide" : "objpic", "aria-hidden": "true" });
+    const ink = dev ? DEV_GREEN : "#fff", op = dev ? "1" : ".85";
+    const svg = `<svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="62" fill="none" stroke="${ink}" stroke-width="10" opacity="${op}"/>` +
+      `<rect x="40" y="40" width="60" height="60" rx="8" fill="${ink}" opacity="${op}"/>` +
+      (plus ? `<path d="M70 52v36M52 70h36" stroke="${dev ? DEV_BG : "#6b7280"}" stroke-width="8" stroke-linecap="round"/>` : "") + `</svg>`;
+    const pic = el("span", { class: (wide ? "objpic wide" : "objpic") + (dev ? " dev" : ""), "aria-hidden": "true" });
     pic.innerHTML = svg;
     if (num != null) pic.append(el("span", { class: "num" }, String(num)));
     return pic;
@@ -262,8 +278,8 @@
   // One numbered object on Home. thumbs are its videos' thumbnails, front first: none (or no thumbnail) shows the
   // gray picture; one shows that thumbnail; more than one shows up to three piled up. The number stays in the corner.
   // slot: an empty Airframe place. Locked, it has nothing to play or add, so it does nothing when tapped.
-  function objCard(num, thumbs, label, desc, sub, onclick, slot) {
-    const pic = !thumbs.length ? emptyPic(num)
+  function objCard(num, thumbs, label, desc, sub, onclick, slot, dev) {
+    const pic = !thumbs.length ? emptyPic(num, false, false, dev)
       : thumbs.length > 1 ? stack(thumbs)
       : thumbs[0] ? el("img", { src: thumbs[0], alt: "" }) : emptyPic(num, false, true);
     const kids = [pic,
@@ -396,8 +412,9 @@
     }
     // Empty slots never play. Unlocked, tapping one opens a new entry for that one video; locked, they do nothing.
     const locked = document.body.classList.contains("locked");
+    const dev = isDevSec((p && p.section) || "more");
     for (let i = vs.length; i < MIN_SLOTS; i++) {
-      const kids = [emptyPic(null, true),
+      const kids = [emptyPic(null, true, false, dev),
         el("div", { class: "label" }, `Video ${i + 1}`),
         el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to add a video")];
       out.push(locked
@@ -923,14 +940,14 @@
     return b;
   }
   function openSettings() {
-    // Settings holds the categories: add, rename, remove (only when empty) and Restricted.
+    // Settings holds the categories: add, rename, hide, Restricted and Under Development.
     // Each video's own details are set on its video screen.
-    const r = restrictedSecs();
+    const r = restrictedSecs(), u = devSecs();
     draft = {
       videos: [],
       desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
       cats: (CFG.sections || []).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
-        restricted: !!r[sec.id], hidden: !!sec.hidden, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
+        restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
     $("#settingsDevice").textContent = DEVICE;
     renderSettings(); showStorage();
@@ -944,25 +961,31 @@
       el("ul", { class: "s-hint s-bullets" },
         ...["Indicate the Category Titles in the main screen.",
             "Those Category Titles will be selectable in the Category List when adding a Video.",
-            "Categories and Restricted options need to be set and saved on each device.",
+            "Categories, Restricted and Under Development options need to be set and saved on each device.",
             "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
+            "Tiles in an Under Development Category show a green circle and square in place of their pictures; their videos still play.",
             "Every Category is shown by default. Hide leaves a Category and its videos off the Home Screen, not deleted, until you tap Unhide."].map((t) => el("li", {}, t))));
-    const list = el("div", { class: "cat-list" });
+    // One heading over both checkbox columns: Restricted (left, red) and Under Development (right, green).
+    const list = el("div", { class: "cat-list" },
+      el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),
+        el("span", { class: "cat-flags-h" }, "Restricted and Under Development"), el("span", {})));
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
       name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
-      const cb = el("input", { type: "checkbox" }); cb.checked = d.restricted;
+      const what = d.name || d.base || "category";
+      const cb = el("input", { type: "checkbox", class: "flag-restr", "aria-label": `Restricted: ${what}` }); cb.checked = d.restricted;
       cb.addEventListener("change", () => { d.restricted = cb.checked; });
+      const dv = el("input", { type: "checkbox", class: "flag-dev", "aria-label": `Under Development: ${what}` }); dv.checked = d.dev;
+      dv.addEventListener("change", () => { d.dev = dv.checked; });
       // Hide leaves the category off the main screen and the bottom bar; Unhide brings it back. Its videos are kept.
-      const vis = hideButton(!!d.hidden, d.name || d.base || "category", (hidden) => { d.hidden = hidden; renderSettings(); });
+      const vis = hideButton(!!d.hidden, what, (hidden) => { d.hidden = hidden; renderSettings(); });
       const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") }, name,
-        el("label", { class: "restr-item" }, cb, el("span", {}, "Restricted")),
-        el("span", { class: "cat-count" }, d.count === 1 ? "1 video" : `${d.count} videos`), vis);
+        el("span", { class: "cat-flags" }, cb, dv), vis);
       list.append(row);
     }
     const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
     add.addEventListener("click", () => {
-      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, hidden: false, count: 0, fresh: true });
+      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, dev: false, hidden: false, count: 0, fresh: true });
       // The new row's name box is left for a tap, so the keyboard doesn't pop up on its own.
       renderSettings();
     });
@@ -1007,15 +1030,17 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
-      // Categories: names, added, hidden and Restricted. The page reloads so every screen picks them up.
+      // Categories: names, added, hidden, Restricted and Under Development. The page reloads so every screen picks them up.
       const keep = draft.cats.filter((d) => !(d.fresh && !d.name.trim()));
-      const names = {}, restr = {};
+      const names = {}, restr = {}, dev = {};
       for (const d of keep) {
         if (!d.custom && d.name.trim() && d.name.trim() !== d.base) names[d.id] = d.name.trim();
         if (d.restricted) restr[d.id] = true;
+        if (d.dev) dev[d.id] = true;
       }
       localStorage.setItem(SEC_KEY, JSON.stringify(names));
       localStorage.setItem(RESTR_KEY, JSON.stringify(restr));
+      localStorage.setItem(DEV_KEY, JSON.stringify(dev));
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(keep.filter((d) => d.custom).map((d) => ({ id: d.id, name: d.name.trim() || "New category" }))));
       localStorage.setItem(HIDDEN_KEY, JSON.stringify(keep.filter((d) => d.hidden).map((d) => d.id)));
       draft = null;
