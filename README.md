@@ -50,7 +50,7 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 Each category row in Settings has its name box, two checkboxes under the heading **Restricted and Under Development**, and **Hide**:
 
 - **Restricted** (left, red): every tile in the category shows a red circle with a line through it and does nothing when tapped.
-- **Under Development** (right, green): every tile in the category shows the empty-object picture (a square in a circle) in green, in place of its thumbnail, and reads "Under Development". Its videos still play and its empty tiles still add videos. If both are ticked, Restricted wins.
+- **Under Development** (right, green): every tile in the category shows the empty-object picture (a square in a circle) in green, in place of its thumbnail, and its title reads "Under Development" in place of the payload or video name. Its videos still play and its empty tiles still add videos. If both are ticked, Restricted wins.
 
 The bottom of Settings shows how many videos are stored and how much space they use.
 

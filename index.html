@@ -320,6 +320,10 @@
   .cat-flags .flag-dev { accent-color: #16a34a; }
   .cat-head { align-items: end; margin-bottom: -4px; }
   .cat-head .cat-flags-h { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; }
+  /* The heading's words match their checkboxes: Restricted red, Under Development green. */
+  .cat-head .h-restr { color: #ef4444; }
+  .cat-head .h-dev { color: #22c55e; }
+  @media (min-width: 361px) { .cat-head .h-dev { white-space: nowrap; } }
   .cat-row .hide-btn { width: 100%; min-width: 0; }
   .cat-row.hid > :not(.hide-btn) { opacity: .45; }
   /* Settings: Hidden videos, each with Open to bring up its video screen. */
