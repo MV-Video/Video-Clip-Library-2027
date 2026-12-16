@@ -122,7 +122,10 @@
     `<circle cx="80" cy="60" r="26" fill="none" stroke="${DEV_GREEN}" stroke-width="4.5"/>` +
     `<rect x="67.5" y="47.5" width="25" height="25" rx="3.5" fill="${DEV_GREEN}"/></svg>`);
   const thumbOf = (v) => (isRestricted(v) ? RESTRICTED_PIC : isDev(v) ? DEV_PIC : v.thumb);
-  const subOf = (v) => (isRestricted(v) ? "Restricted" : isDev(v) ? "Under Development" : fmtDur(v.duration) || "\u00a0");
+  const subOf = (v) => (isRestricted(v) ? "Restricted" : fmtDur(v.duration) || "\u00a0");
+  // A tile in an Under Development category is titled "Under Development" in place of its video or payload name.
+  const DEV_TITLE = "Under Development";
+  const titleOf = (v) => (isDev(v) ? DEV_TITLE : v.title);
   const vidsFor = (pid, cid) => videos.filter((v) => !v.hidden && v.payloadId === pid && (cid == null || v.categoryId === cid)).sort(byPlace);
 
   // Payload descriptions: config.js gives the default; Settings can change it, saved on this iPad only.
@@ -204,17 +207,17 @@
       const cards = el("div", { class: "group-cards" });
       // In a Restricted category every tile, empty ones too, shows the red circle with a line through it and does nothing when tapped.
       const locked = !!restrictedSecs()[s.id];
-      // In an Under Development category the empty tiles show the same picture in green.
+      // In an Under Development category the empty tiles show the same picture in green, titled "Under Development".
       const dev = isDevSec(s.id);
       const emptyCard = (n, label, desc, open) => locked
         ? objCard(n, [RESTRICTED_PIC], label, desc, "Restricted", null)
-        : objCard(n, [], label, desc, "0 videos", open, true, dev);
+        : objCard(n, [], dev ? DEV_TITLE : label, desc, "0 videos", open, true, dev);
       for (const p of s.payloads) {
         // An "inline" payload (Airframe) has no card of its own: its videos and empty slots sit right on Home,
         // each one the same size and look as every other object.
         if (p.inline) {
           const vs = vidsFor(p.id);
-          for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], v.title, null, subOf(v), isRestricted(v) ? null : () => play(v)));
+          for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], titleOf(v), null, subOf(v), isRestricted(v) ? null : () => play(v)));
           for (let i = vs.length; i < inlineTiles(p); i++) {
             const n = ++num;
             cards.append(emptyCard(n, `Video ${n}`, null, () => openEntry(null, p.id, p.categories[0].id, i + 1)));
@@ -225,7 +228,7 @@
         // empty, tapping opens a new video entry for it (unlocked only).
         const v = vidsFor(p.id)[0];
         cards.append(v
-          ? objCard(++num, [thumbOf(v)], v.title, v.description || payloadDesc(p), subOf(v), isRestricted(v) ? null : () => play(v))
+          ? objCard(++num, [thumbOf(v)], titleOf(v), v.description || payloadDesc(p), subOf(v), isRestricted(v) ? null : () => play(v))
           : emptyCard(++num, p.name, payloadDesc(p), () => openEntry(null, p.id, p.categories[0].id, 1)));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
@@ -403,7 +406,7 @@
     const out = [];
     for (const v of vs) {
       const kids = [thumbOf(v) ? el("img", { class: "thumb16", src: thumbOf(v), alt: "" }) : el("span", { class: "ph16" }, "▶"),
-        el("div", { class: "label" }, v.title),
+        el("div", { class: "label" }, titleOf(v)),
         v.description ? el("div", { class: "desc" }, v.description) : null,
         el("div", { class: "dur" }, subOf(v))];
       out.push(isRestricted(v)
@@ -415,7 +418,7 @@
     const dev = isDevSec((p && p.section) || "more");
     for (let i = vs.length; i < MIN_SLOTS; i++) {
       const kids = [emptyPic(null, true, false, dev),
-        el("div", { class: "label" }, `Video ${i + 1}`),
+        el("div", { class: "label" }, dev ? DEV_TITLE : `Video ${i + 1}`),
         el("div", { class: "dur" }, locked ? "Coming soon" : "Empty slot: tap to add a video")];
       out.push(locked
         ? el("div", { class: "card clip slot", "aria-disabled": "true" }, ...kids)
@@ -963,12 +966,13 @@
             "Those Category Titles will be selectable in the Category List when adding a Video.",
             "Categories, Restricted and Under Development options need to be set and saved on each device.",
             "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
-            "Tiles in an Under Development Category show a green circle and square in place of their pictures; their videos still play.",
+            "Tiles in an Under Development Category show a green circle and square in place of their pictures and are titled Under Development; their videos still play.",
             "Every Category is shown by default. Hide leaves a Category and its videos off the Home Screen, not deleted, until you tap Unhide."].map((t) => el("li", {}, t))));
     // One heading over both checkbox columns: Restricted (left, red) and Under Development (right, green).
     const list = el("div", { class: "cat-list" },
       el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),
-        el("span", { class: "cat-flags-h" }, "Restricted and Under Development"), el("span", {})));
+        el("span", { class: "cat-flags-h" }, el("span", { class: "h-restr" }, "Restricted"), " and ",
+          el("span", { class: "h-dev" }, "Under Development")), el("span", {})));
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
       name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
