@@ -589,6 +589,21 @@
     // Black: almost no pixel above dark gray, and a very low average.
     return sum / (px.length / 4) < 14 && bright < 6;
   }
+  // A video's length. Some files (recorded on a phone, or with their index at the end) report no length, or an
+  // endless one, until the browser has looked at the end of the file; seeking far past the end makes it do so.
+  async function readDuration(v) {
+    const ok = () => Number.isFinite(v.duration) && v.duration > 0;
+    if (ok()) return v.duration;
+    try {
+      const changed = waitFor(v, "durationchange", 4000);
+      v.currentTime = 1e101;
+      await changed;
+      if (!ok()) await waitFor(v, "durationchange", 2000);
+      const d = ok() ? v.duration : 0;
+      v.currentTime = 0; await waitFor(v, "seeked", 2000);
+      return d;
+    } catch { return 0; }
+  }
   async function probe(file) {
     const url = URL.createObjectURL(file);
     const v = document.createElement("video");
@@ -602,7 +617,7 @@
       const failed = new Promise((res) => v.addEventListener("error", () => res(false), { once: true }));
       v.src = url;
       if (v.readyState < 1 && !(await Promise.race([waitFor(v, "loadedmetadata", 8000), failed]))) return { duration, thumb };
-      duration = Number.isFinite(v.duration) ? v.duration : 0;
+      duration = await readDuration(v);
       // Make Safari fetch and decode frames: a muted, inline play is always allowed. Paused again right away.
       if (v.readyState < 2) {
         const p = v.play(); if (p && p.catch) await Promise.race([p.catch(() => {}), waitFor(v, "loadeddata", 3000)]);
@@ -1432,19 +1447,24 @@
     img.onerror = () => res(true);
     img.src = src;
   });
+  // A video saved without its length (it couldn't be read at the time) has it read again from the stored video,
+  // so every tile shows its length as 0:00. Tried once per video each time the kiosk opens, until it is found.
   async function repairThumbs() {
     let changed = false;
     for (const v of videos.slice()) {
-      if (v.customThumb || v.thumbFixed) continue;
+      const noLen = !(Number.isFinite(v.duration) && v.duration > 0);
+      const thumbCheck = !v.customThumb && !v.thumbFixed;
+      if (!noLen && !thumbCheck) continue;
       try {
-        if (v.thumb && !(await imgDark(v.thumb))) continue;
+        const badThumb = thumbCheck && (!v.thumb || (await imgDark(v.thumb)));
+        if (!noLen && !badThumb) continue;
         const blob = await getBlob(v.id);
-        const t = blob ? (await probe(blob)).thumb : null;
-        const rec = { ...v, thumbFixed: true };
-        if (t) { rec.thumb = t; rec.firstFrame = true; }
+        const got = blob ? await probe(blob) : { duration: 0, thumb: null };
+        const rec = { ...v };
+        if (badThumb) { rec.thumbFixed = true; if (got.thumb) { rec.thumb = got.thumb; rec.firstFrame = true; changed = true; } }
+        if (noLen && got.duration > 0) { rec.duration = got.duration; changed = true; }
         const d = await db(); const tx = d.transaction("meta", "readwrite"); tx.objectStore("meta").put(rec); await done(tx);
-        if (t) changed = true;
-      } catch (e) { console.warn("Thumbnail check failed", e); }
+      } catch (e) { console.warn("Video check failed", e); }
     }
     // Only redraw when nothing is open on top, so no one's edit is disturbed.
     if (changed) {
