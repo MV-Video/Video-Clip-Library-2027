@@ -516,8 +516,8 @@
   @media (max-height: 500px) and (orientation: landscape) {
     /* Tile picture height = screen height minus the header, group title, tile text and bottom bar. */
     :root { --phone-card: clamp(120px, calc((100vh - 216px) * 4 / 3), 280px); }
-    /* The thinner bottom bar below leaves about 10px more height, plus the home-indicator gap it now fills: the tiles use it. */
-    :root { --phone-card: clamp(120px, calc((100vh - 206px + min(env(safe-area-inset-bottom) * 1.2, 25px)) * 4 / 3), 280px); }
+    /* The 47pt bottom bar below also fills the home-indicator gap, so on iPhones with one the tiles get that height. */
+    :root { --phone-card: clamp(120px, calc((100vh - 221px + min(env(safe-area-inset-bottom) * 1.1, 22px)) * 4 / 3), 280px); }
     .section-h { margin: 2px 0 6px; }
     main { padding-top: 4px; padding-bottom: 4px; }
     .card .label { padding: 6px 12px 4px; }
@@ -527,10 +527,10 @@
        area below the buttons is halved too; the buttons still sit above it. */
     nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
     nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
-    /* Thinner still: the bar reaches the bottom edge of the screen (filling the home-indicator gap the page keeps
-       there), with less space around its titles; the titles stay just above the home indicator. */
+    /* The bar reaches the bottom edge of the screen (filling the home-indicator gap the page keeps there) and is 47pt
+       tall, with its titles near the top so they clear the home indicator and the screen controls below. */
     nav#crumbs { padding-top: 2px; margin-bottom: calc(-1 * env(safe-area-inset-bottom));
-      padding-bottom: max(2px, calc(env(safe-area-inset-bottom) - 12px)); }
+      padding-bottom: max(17px, calc(env(safe-area-inset-bottom) - 4px)); }
     nav#crumbs button.chip { padding-top: 4px; padding-bottom: 4px; }
   }
   /* Phone held upright: a slim category bar right at the bottom of the screen, with the same space below its titles
