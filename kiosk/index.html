@@ -524,6 +524,12 @@
     nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
     nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
   }
+  /* Phone held upright: the category bar is about 20% less tall, so the tiles show more of their text, and its titles
+     sit lower, though still above the home indicator so they stay easy to press. */
+  @media (max-width: 600px) and (orientation: portrait) {
+    nav#crumbs { min-height: 0; padding-top: 0; padding-bottom: max(10px, calc(env(safe-area-inset-bottom) - 24px)); }
+    nav#crumbs button.chip { padding-top: 6px; padding-bottom: 6px; }
+  }
   /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons end about 100px from the left
      edge. The logo and title start 120px in (28px header padding + 92px), half the old gap to the buttons, and keep
      that gap at every window size. The player's Back arrow and title sit below the buttons. */
