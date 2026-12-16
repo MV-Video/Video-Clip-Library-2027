@@ -4,8 +4,12 @@
   const CFG = window.KIOSK_CONFIG;
   // Categories added or removed in Settings, saved on this device only. An added category works like Airframe:
   // its videos sit right on Home, with empty slots up to three. A hidden category (Hide in Settings) is left off the main
-  // screen and the bottom bar; its videos are kept and it comes back with Unhide.
-  const CUSTOM_KEY = "kioskCustomSections", REMOVED_KEY = "kioskRemovedSections", HIDDEN_KEY = "kioskHiddenSections";
+  // screen and the bottom bar; its videos are kept and it comes back when Hide is unticked.
+  // A deleted category (Delete in Settings) is gone from Home, the bottom bar, Settings and every Category list. Its
+  // videos were set to Hidden when it was deleted, so they stay on this device under Settings > Hidden videos.
+  // The category is kept in the stored list only so those videos still have a home record (and stay in backups).
+  const CUSTOM_KEY = "kioskCustomSections", REMOVED_KEY = "kioskRemovedSections", HIDDEN_KEY = "kioskHiddenSections",
+    DELETED_KEY = "kioskDeletedSections";
   const readList = (k) => { try { const a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : []; } catch { return []; } };
   (function applyCategoryEdits() {
     // Categories removed by an earlier version become hidden ones, so they can be brought back.
@@ -20,7 +24,8 @@
     }
     // Every category can grow past its first tiles. A category made of fixed objects (SAR, Medical...) gets a hidden
     // "more" place after them: once its objects all have videos, one more empty tile appears, and so on.
-    for (const sec of CFG.sections) sec.hidden = hidden.has(sec.id);
+    const deleted = new Set(readList(DELETED_KEY));
+    for (const sec of CFG.sections) { sec.hidden = hidden.has(sec.id); sec.deleted = deleted.has(sec.id); }
     for (const sec of CFG.sections) {
       const ps = CFG.payloads.filter((p) => p.section === sec.id);
       if (ps.length && !ps.some((p) => p.inline))
@@ -188,8 +193,9 @@
 
   // Home is split into sections (SAR, Medical, Agriculture, Kinetic...). Payloads with no known section go under "More" at the end.
   function homeSections() {
-    const secs = (CFG.sections || []).map((s) => ({ ...s, payloads: CFG.payloads.filter((p) => p.section === s.id) }));
-    const known = new Set(secs.map((s) => s.id));
+    // A deleted category is left out, and its payloads don't fall into "More" either.
+    const secs = (CFG.sections || []).filter((s) => !s.deleted).map((s) => ({ ...s, payloads: CFG.payloads.filter((p) => p.section === s.id) }));
+    const known = new Set((CFG.sections || []).map((s) => s.id));
     const rest = CFG.payloads.filter((p) => !known.has(p.section));
     if (rest.length) secs.push({ id: "more", name: secs.length ? "More" : "Choose a payload", payloads: rest });
     return secs;
@@ -668,6 +674,19 @@
   const typingField = (n) => n && (n.tagName === "TEXTAREA" || (n.tagName === "INPUT" && !/^(checkbox|radio|button|submit|file|range|color)$/.test(n.type)));
   const dropTypingFocus = () => { if (typingField(document.activeElement)) document.activeElement.blur(); };
   function showDlg(dlg) { dlg.showModal(); dropTypingFocus(); }
+  // "Are you sure?" with Yes and No. Resolves true for Yes; No, Escape or a tap outside the buttons is No.
+  function ask(title, text) {
+    const dlg = $("#askDlg");
+    $("#askTitle").textContent = title; $("#askText").textContent = text;
+    return new Promise((resolve) => {
+      const finish = (yes) => { dlg.removeEventListener("close", onClose); if (dlg.open) dlg.close(); resolve(yes); };
+      const onClose = () => finish(false);
+      dlg.addEventListener("close", onClose);
+      $("#askYes").onclick = () => finish(true);
+      $("#askNo").onclick = () => finish(false);
+      showDlg(dlg);
+    });
+  }
   document.querySelectorAll("dialog").forEach((dlg) => dlg.addEventListener("close", dropTypingFocus));
   function openUpload(pid, cid) { fillSelects(pid, cid); $("#status").textContent = ""; showDlg($("#uploadDlg")); }
 
@@ -929,28 +948,15 @@
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
-  // The Hide / Unhide button for a category (Settings). A video is hidden by putting it in the Hidden category instead.
-  // Shown, it reads Hide; tapped, the item is hidden and the button reads Unhide (outlined in blue) to bring it back.
-  function hideButton(hidden, what, onChange) {
-    const b = el("button", { type: "button", class: "hide-btn" });
-    const show = () => {
-      b.textContent = hidden ? "Unhide" : "Hide";
-      b.classList.toggle("on", hidden);
-      b.setAttribute("aria-label", `${hidden ? "Unhide" : "Hide"} ${what}`);
-    };
-    b.addEventListener("click", () => { hidden = !hidden; show(); onChange(hidden); });
-    show();
-    return b;
-  }
   function openSettings() {
-    // Settings holds the categories: add, rename, hide, Restricted and Under Development.
+    // Settings holds the categories: add, rename, Restricted, Under Development, Hide and Delete.
     // Each video's own details are set on its video screen.
     const r = restrictedSecs(), u = devSecs();
     draft = {
       videos: [],
       desc: Object.fromEntries(CFG.payloads.map((p) => [p.id, payloadDesc(p)])),
-      cats: (CFG.sections || []).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
-        restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
+      cats: (CFG.sections || []).filter((sec) => !sec.deleted).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
+        restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, del: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
     $("#settingsDevice").textContent = DEVICE;
     renderSettings(); showStorage();
@@ -967,37 +973,50 @@
             "Categories, Restricted and Under Development options need to be set and saved on each device.",
             "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
             "Tiles in an Under Development Category show a green circle and square in place of their pictures and are titled Under Development; their videos still play.",
-            "Every Category is shown by default. Hide leaves a Category and its videos off the Home Screen, not deleted, until you tap Unhide.",
+            "Every Category is shown by default. Tick Hide to leave a Category off the Home Screen and the bottom bar; its videos are kept as they are, and untick it to bring the Category back.",
+            "Tick Delete to remove a Category when you tap Save. Its videos are not deleted: they are set to Hidden and listed under Hidden videos below, where Open lets you move each one to another Category.",
             "Keep each video to 30 seconds or less, and the library to about 20 videos. These are guidelines; the kiosk doesn't check them."].map((t) => el("li", {}, t))));
-    // One heading over both checkbox columns: Restricted (left, red) and Under Development (right, green).
+    // A title over each column of checkboxes: Restricted (red), Under Development (green), Hide (blue), Delete (red outline).
     const list = el("div", { class: "cat-list" },
       el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),
-        el("span", { class: "cat-flags-h" }, el("span", { class: "h-restr" }, "Restricted"), " and ",
-          el("span", { class: "h-dev" }, "Under Development")), el("span", {})));
+        el("span", { class: "h-restr" }, "Restricted"), el("span", { class: "h-dev" }, "Under Develop\u00adment"),
+        el("span", { class: "h-hide" }, "Hide"), el("span", { class: "h-del" }, "Delete")));
+    const box = (cls, label, on, set) => {
+      const b = el("input", { type: "checkbox", class: `cat-flag ${cls}`, "aria-label": label }); b.checked = on;
+      b.addEventListener("change", () => set(b));
+      return b;
+    };
     for (const d of draft.cats) {
       const name = el("input", { type: "text", maxlength: "40", placeholder: d.base || "Category name", "aria-label": "Category name" });
       name.value = d.name; name.addEventListener("input", () => { d.name = name.value; });
       const what = d.name || d.base || "category";
-      const cb = el("input", { type: "checkbox", class: "flag-restr", "aria-label": `Restricted: ${what}` }); cb.checked = d.restricted;
-      cb.addEventListener("change", () => { d.restricted = cb.checked; });
-      const dv = el("input", { type: "checkbox", class: "flag-dev", "aria-label": `Under Development: ${what}` }); dv.checked = d.dev;
-      dv.addEventListener("change", () => { d.dev = dv.checked; });
-      // Hide leaves the category off the main screen and the bottom bar; Unhide brings it back. Its videos are kept.
-      const vis = hideButton(!!d.hidden, what, (hidden) => { d.hidden = hidden; renderSettings(); });
-      const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") }, name,
-        el("span", { class: "cat-flags" }, cb, dv), vis);
+      const cb = box("flag-restr", `Restricted: ${what}`, d.restricted, (b) => { d.restricted = b.checked; });
+      const dv = box("flag-dev", `Under Development: ${what}`, d.dev, (b) => { d.dev = b.checked; });
+      // Hide leaves the category off the main screen and the bottom bar. Its videos are kept, and are not set to Hidden.
+      const hd = box("flag-hide", `Hide: ${what}`, d.hidden, (b) => { d.hidden = b.checked; row.classList.toggle("hid", d.hidden); });
+      // Delete asks first. Yes marks the row; the category goes, and its videos are set to Hidden, only when Save is tapped.
+      const dl = box("flag-del", `Delete: ${what}`, d.del, async (b) => {
+        if (!b.checked) { d.del = false; row.classList.remove("del"); return; }
+        const n = d.count;
+        const yes = await ask(`Delete the category "${what}"?`,
+          `Are you sure? When you tap Save, it is removed from this ${DEVICE}` +
+          (n ? `, and its ${n === 1 ? "video is" : `${n} videos are`} set to Hidden (kept, and listed under Hidden videos).` : "."));
+        b.checked = d.del = yes; row.classList.toggle("del", yes);
+      });
+      const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") + (d.del ? " del" : "") }, name, cb, dv, hd, dl);
       list.append(row);
     }
     const add = el("button", { type: "button", class: "cat-add" }, "+ Add category");
     add.addEventListener("click", () => {
-      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, dev: false, hidden: false, count: 0, fresh: true });
+      draft.cats.push({ id: `c${Date.now().toString(36)}`, name: "", base: null, custom: true, restricted: false, dev: false, hidden: false, del: false, count: 0, fresh: true });
       // The new row's name box is left for a tap, so the keyboard doesn't pop up on its own.
       renderSettings();
     });
     body.append(list, add);
     // Hidden videos: put in the Hidden category on their video screen, so they show nowhere else. Open brings up that screen.
     const hiddenVids = videos.filter((v) => v.hidden).sort(byPlace);
-    const secName = (v) => { const p = payload(v.payloadId), s = homeSections().find((x) => x.id === ((p && p.section) || "more")); return s ? s.name : ""; };
+    const secName = (v) => { const p = payload(v.payloadId), s = (CFG.sections || []).find((x) => x.id === ((p && p.section) || "more"));
+      return s ? (s.deleted ? `${s.name} (deleted)` : s.name) : ""; };
     body.append(el("h4", {}, "Hidden videos"),
       el("p", { class: "s-hint" }, hiddenVids.length
         ? "These videos are in the Hidden category: kept on this device but not shown on Home. Tap Open, pick a category and tap Save to bring one back."
@@ -1029,6 +1048,10 @@
             out.push(rec);
           });
       }
+      // Deleted categories: every video in one is set to Hidden, so it is kept and listed under Hidden videos.
+      const gone = new Set(draft.cats.filter((d) => d.del).map((d) => d.id));
+      for (const v of videos) if (gone.has(secOfVideo(v)) && !v.hidden && !out.some((r) => r.id === v.id)) out.push({ ...v, hidden: true });
+      for (const rec of out) if (gone.has(secOfVideo(rec))) rec.hidden = true;
       const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
       for (const rec of out) tx.objectStore("meta").put(rec);
       await done(tx);
@@ -1036,11 +1059,17 @@
       const edits = {};
       for (const p of CFG.payloads) { const t = (draft.desc[p.id] || "").trim(); if (t !== (p.description || "")) edits[p.id] = t; }
       localStorage.setItem(DESC_KEY, JSON.stringify(edits));
-      // Categories: names, added, hidden, Restricted and Under Development. The page reloads so every screen picks them up.
-      const keep = draft.cats.filter((d) => !(d.fresh && !d.name.trim()));
+      // Categories: names, added, hidden, deleted, Restricted and Under Development. The page reloads so every screen picks them up.
+      // A deleted category added in Settings is dropped for good once none of its videos is left; one from config.js,
+      // or one that still holds (hidden) videos, stays on the deleted list.
+      const hasVideos = (id) => videos.some((v) => secOfVideo(v) === id && !removed.some((d) => d.v.id === v.id));
+      const deletedBefore = (CFG.sections || []).filter((s) => s.deleted).map((s) => ({ id: s.id, name: s.name, custom: !!s.custom, del: true }));
+      const keep = [...draft.cats.filter((d) => !(d.fresh && !d.name.trim()) && !(d.del && d.custom && !hasVideos(d.id))),
+        ...deletedBefore.filter((d) => !d.custom || hasVideos(d.id))];
       const names = {}, restr = {}, dev = {};
       for (const d of keep) {
         if (!d.custom && d.name.trim() && d.name.trim() !== d.base) names[d.id] = d.name.trim();
+        if (d.del) continue;
         if (d.restricted) restr[d.id] = true;
         if (d.dev) dev[d.id] = true;
       }
@@ -1048,7 +1077,8 @@
       localStorage.setItem(RESTR_KEY, JSON.stringify(restr));
       localStorage.setItem(DEV_KEY, JSON.stringify(dev));
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(keep.filter((d) => d.custom).map((d) => ({ id: d.id, name: d.name.trim() || "New category" }))));
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify(keep.filter((d) => d.hidden).map((d) => d.id)));
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(keep.filter((d) => d.hidden && !d.del).map((d) => d.id)));
+      localStorage.setItem(DELETED_KEY, JSON.stringify(keep.filter((d) => d.del).map((d) => d.id)));
       draft = null;
       $("#settingsDlg").close();
       location.reload();
@@ -1090,7 +1120,7 @@
       // Every category in Home order, with its name and flags. Custom ones (added in Settings) are made again on import.
       // count: how many videos the category had, so a new device can list the category files still to import.
       categories: (CFG.sections || []).map((sec, i) => ({ id: sec.id, name: sec.name, order: i + 1, custom: !!sec.custom,
-        restricted: !!restrictedSecs()[sec.id], dev: !!devSecs()[sec.id], hidden: !!sec.hidden,
+        restricted: !!restrictedSecs()[sec.id], dev: !!devSecs()[sec.id], hidden: !!sec.hidden, deleted: !!sec.deleted,
         count: videos.filter((v) => secOfVideo(v) === sec.id).length })),
       payloadNames: nameEdits(), payloadDescriptions: descEdits()
     };
@@ -1107,7 +1137,7 @@
       list.push({ ...meta, size: b.size, payloadName: (payload(v.payloadId) || {}).name || "" });
     }
     return { category: { id: sec.id, name: sec.name, order: i + 1, custom: !!sec.custom, restricted: !!restrictedSecs()[sec.id],
-      dev: !!devSecs()[sec.id], hidden: !!sec.hidden }, videos: list, blobs };
+      dev: !!devSecs()[sec.id], hidden: !!sec.hidden, deleted: !!sec.deleted }, videos: list, blobs };
   }
   const packFile = (headObj, blobs, name) => {
     const head = enc.encode(JSON.stringify(headObj));
@@ -1193,14 +1223,16 @@
       const base = ((CFG.sections || []).find((s) => s.id === c.id) || {}).baseName;
       if (c.name !== base) names[c.id] = c.name;
     }
-    const restr = {}, dev = {}, hidden = [];
-    for (const c of cats) { if (c.restricted) restr[c.id] = true; if (c.dev) dev[c.id] = true; if (c.hidden) hidden.push(c.id); }
+    const restr = {}, dev = {}, hidden = [], deleted = [];
+    for (const c of cats) { if (c.restricted) restr[c.id] = true; if (c.dev) dev[c.id] = true; if (c.hidden) hidden.push(c.id); if (c.deleted) deleted.push(c.id); }
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
     localStorage.setItem(SEC_KEY, JSON.stringify(names));
     localStorage.setItem(RESTR_KEY, JSON.stringify(restr));
     // A settings file from before Under Development existed leaves this device's Under Development ticks as they are.
     if (cats.some((c) => "dev" in c)) localStorage.setItem(DEV_KEY, JSON.stringify(dev));
     localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+    // A settings file from before Delete existed leaves this device's deleted categories as they are.
+    if (cats.some((c) => "deleted" in c)) localStorage.setItem(DELETED_KEY, JSON.stringify(deleted));
     if (data.payloadNames) localStorage.setItem(NAMES_KEY, JSON.stringify(data.payloadNames));
     if (data.payloadDescriptions) localStorage.setItem(DESC_KEY, JSON.stringify(data.payloadDescriptions));
     return `Settings applied: ${cats.length} categor${cats.length === 1 ? "y" : "ies"}.`;
