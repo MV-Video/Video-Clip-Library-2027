@@ -1,7 +1,7 @@
 // Service worker: caches the app shell so the kiosk opens with no network.
 // Videos are NOT cached here; they live in IndexedDB on the device.
 // Bump VERSION whenever you change any file, so iPads pick up the update.
-const VERSION = "kiosk-v48";
+const VERSION = "kiosk-v49";
 const SHELL = [
   "./", "./index.html", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png",
