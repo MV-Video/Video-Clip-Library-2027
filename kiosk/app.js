@@ -532,22 +532,79 @@
   }
 
   // Read duration and grab the video's first frame as its thumbnail. Never blocks the upload if it fails.
-  function probe(file) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(file);
-      const v = document.createElement("video");
-      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
-      let duration = 0;
-      const finish = (thumb) => { URL.revokeObjectURL(url); resolve({ duration, thumb }); };
-      const timer = setTimeout(() => finish(null), 8000);
-      // Seek a hair past 0 so the browser decodes and shows the very first frame.
-      v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = Math.min(0.01, duration / 2); };
-      v.onseeked = () => {
-        clearTimeout(timer);
-        try { finish(toThumb(v, v.videoWidth, v.videoHeight, "contain")); } catch { finish(null); }
-      };
-      v.onerror = () => { clearTimeout(timer); finish(null); };
-    });
+  // A frame can only be drawn once the browser has really decoded it. iPhone and iPad Safari don't load a video's
+  // data for a video that isn't in the page or hasn't been asked to play, and "seeked" can arrive before the frame is
+  // painted, which used to give an all-black thumbnail. So the probe video sits (invisible) in the page, is started
+  // and paused once to make Safari load it, and each frame is checked after it is painted. If the first frame is
+  // black (a fade-in), the first frame that isn't black is used, a little later in the video.
+  const THUMB_TIMES = [0, 0.1, 0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 7, 10];
+  const waitFor = (target, ev, ms) => new Promise((res) => {
+    const h = () => { clearTimeout(t); target.removeEventListener(ev, h); res(true); };
+    const t = setTimeout(() => { target.removeEventListener(ev, h); res(false); }, ms);
+    target.addEventListener(ev, h);
+  });
+  // Resolves once the current frame has been painted (or after a short wait where the browser can't tell us).
+  const framePainted = (v) => new Promise((res) => {
+    const t = setTimeout(res, 350);
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => { clearTimeout(t); res(); });
+    else requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); res(); }));
+  });
+  // True when a picture (video frame or image) is black or nearly black all over.
+  function isDark(src) {
+    const c = document.createElement("canvas"); c.width = 32; c.height = 18;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(src, 0, 0, 32, 18);
+    const px = ctx.getImageData(0, 0, 32, 18).data;
+    let bright = 0, sum = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const y = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      sum += y; if (y > 40) bright++;
+    }
+    // Black: almost no pixel above dark gray, and a very low average.
+    return sum / (px.length / 4) < 14 && bright < 6;
+  }
+  async function probe(file) {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "auto";
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
+    v.style.cssText = "position:fixed;left:0;top:0;width:16px;height:9px;opacity:0.01;pointer-events:none;z-index:-1";
+    document.body.append(v);
+    let duration = 0, thumb = null;
+    const deadline = Date.now() + 15000;
+    try {
+      const failed = new Promise((res) => v.addEventListener("error", () => res(false), { once: true }));
+      v.src = url;
+      if (v.readyState < 1 && !(await Promise.race([waitFor(v, "loadedmetadata", 8000), failed]))) return { duration, thumb };
+      duration = Number.isFinite(v.duration) ? v.duration : 0;
+      // Make Safari fetch and decode frames: a muted, inline play is always allowed. Paused again right away.
+      if (v.readyState < 2) {
+        const p = v.play(); if (p && p.catch) await Promise.race([p.catch(() => {}), waitFor(v, "loadeddata", 3000)]);
+        v.pause();
+        if (v.readyState < 2) await waitFor(v, "loadeddata", 4000);
+      }
+      if (!v.videoWidth) return { duration, thumb };
+      let first = null;
+      const times = THUMB_TIMES.filter((t) => !duration || t < duration);
+      for (const t of times.length ? times : [0]) {
+        if (Date.now() > deadline) break;
+        if (Math.abs(v.currentTime - t) > 0.001) { v.currentTime = t; await waitFor(v, "seeked", 4000); }
+        if (v.readyState < 2) await waitFor(v, "loadeddata", 2000);
+        await framePainted(v);
+        let dark;
+        try { dark = isDark(v); } catch { dark = false; }
+        const shot = toThumb(v, v.videoWidth, v.videoHeight, "contain");
+        if (!first) first = shot;
+        if (!dark) { thumb = shot; break; }
+      }
+      // A video that is black all the way through keeps its true first frame.
+      if (!thumb) thumb = first;
+    } catch { /* keep whatever was read */ }
+    finally {
+      v.pause(); v.removeAttribute("src"); try { v.load(); } catch {}
+      v.remove(); URL.revokeObjectURL(url);
+    }
+    return { duration, thumb };
   }
 
   $("#pickBtn").addEventListener("click", () => $("#upFile").click());
@@ -828,7 +885,9 @@
   $("#entrySave").addEventListener("click", saveEntry);
   $("#entryCancel").addEventListener("click", closeEntry);
   $("#entryBack").addEventListener("click", closeEntry);
-  $("#entryDlg").addEventListener("cancel", (e) => { e.preventDefault(); closeEntry(); });
+  // Only the dialog's own cancel (the Escape key) closes the entry. A file picker closed without choosing anything
+  // also sends "cancel", from its hidden file box inside this dialog; that one leaves the entry open where it was.
+  $("#entryDlg").addEventListener("cancel", (e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); closeEntry(); });
 
   /* ---------- Settings ---------- */
   // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
@@ -963,7 +1022,7 @@
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsSave").addEventListener("click", saveSettings);
   $("#settingsCancel").addEventListener("click", () => { draft = null; $("#settingsDlg").close(); });
-  $("#settingsDlg").addEventListener("cancel", () => { draft = null; });
+  $("#settingsDlg").addEventListener("cancel", (e) => { if (e.target === e.currentTarget) draft = null; });
 
   /* ---------- Idle reset ---------- */
   let idleTimer;
@@ -982,6 +1041,36 @@
   function fmtDur(s) { if (!s || !isFinite(s)) return ""; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
   function fmtSize(b) { if (!b) return "0 MB"; const gb = b / 1e9; return gb >= 1 ? `${gb.toFixed(1)} GB` : `${(b / 1e6).toFixed(0)} MB`; }
 
+  // Videos saved before the first-frame fix may have a black (or missing) automatic thumbnail. Once per video,
+  // in the background after Home is up, those are read again from the stored video and saved if a better frame is found.
+  // A picture the user chose is never touched.
+  const imgDark = (src) => new Promise((res) => {
+    const img = new Image();
+    img.onload = () => { try { res(isDark(img)); } catch { res(false); } };
+    img.onerror = () => res(true);
+    img.src = src;
+  });
+  async function repairThumbs() {
+    let changed = false;
+    for (const v of videos.slice()) {
+      if (v.customThumb || v.thumbFixed) continue;
+      try {
+        if (v.thumb && !(await imgDark(v.thumb))) continue;
+        const blob = await getBlob(v.id);
+        const t = blob ? (await probe(blob)).thumb : null;
+        const rec = { ...v, thumbFixed: true };
+        if (t) { rec.thumb = t; rec.firstFrame = true; }
+        const d = await db(); const tx = d.transaction("meta", "readwrite"); tx.objectStore("meta").put(rec); await done(tx);
+        if (t) changed = true;
+      } catch (e) { console.warn("Thumbnail check failed", e); }
+    }
+    // Only redraw when nothing is open on top, so no one's edit is disturbed.
+    if (changed) {
+      videos = await allMeta();
+      if (!document.querySelector("dialog[open]") && !$("#player").classList.contains("open")) render();
+    }
+  }
+
   /* ---------- Start ---------- */
   async function start() {
     // iPads (which Safari reports as a Mac with a touch screen) get room for the window buttons at the top left.
@@ -993,6 +1082,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     try { videos = await allMeta(); } catch (e) { console.error(e); videos = []; }
     render(); resetIdle();
+    repairThumbs();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("Service worker failed", e));
       // When a newer version takes over from an older one, reload once so the iPad shows it straight away.
