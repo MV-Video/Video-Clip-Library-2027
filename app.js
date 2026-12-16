@@ -1004,6 +1004,7 @@
       el("div", { class: "hid-list" }, ...hiddenVids.map((v) => el("div", { class: "hid-row" },
         el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
         el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
+    body.append(...backupSection());
   }
 
   async function saveSettings() {
@@ -1062,6 +1063,241 @@
     const total = videos.reduce((t, v) => t + (v.size || 0), 0);
     info.textContent = `${videos.length} video${videos.length === 1 ? "" : "s"} (${fmtSize(total)}). Using ${fmtSize(usage)} of about ${fmtSize(quota)} available to this app.`;
   }
+  /* ---------- Backup: export and import ---------- */
+  // Export backup for import makes one settings file (.json: category names and order, Restricted and Hidden, payload
+  // names and descriptions) and one file per category holding that category's videos (titles, descriptions, order,
+  // thumbnails and the video files themselves, byte for byte, never re-encoded). One file per category keeps each file
+  // small enough to AirDrop, and a failed transfer means sending that one category again.
+  // Import backup reads either kind: a settings file applies its settings; a category file adds the category (if this
+  // device does not have it) and its videos. A video that is already on this device (same video) is not stored twice.
+  //
+  // Category file layout (.mvkiosk): the text "MVKIOSK-CATEGORY 1\n", the header's length in bytes as 12 digits and
+  // "\n", the header (UTF-8 JSON), then each video's bytes one after another, in the order the header lists them.
+  const BK_MAGIC = "MVKIOSK-CATEGORY 1\n", BK_SETTINGS = "mv-kiosk-settings";
+  const enc = new TextEncoder();
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  const safeName = (s) => (s || "Category").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 60) || "Category";
+  const secOfVideo = (v) => { const p = payload(v.payloadId); return (p && p.section) || "more"; };
+
+  function settingsBackup() {
+    return {
+      kind: BK_SETTINGS, version: 1, exported: new Date().toISOString(), from: DEVICE, title: CFG.title,
+      // Every category in Home order, with its name and flags. Custom ones (added in Settings) are made again on import.
+      categories: (CFG.sections || []).map((sec, i) => ({ id: sec.id, name: sec.name, order: i + 1, custom: !!sec.custom,
+        restricted: !!restrictedSecs()[sec.id], hidden: !!sec.hidden })),
+      payloadNames: nameEdits(), payloadDescriptions: descEdits()
+    };
+  }
+  async function categoryBackup(sec, i) {
+    const vs = videos.filter((v) => secOfVideo(v) === sec.id).sort(byPlace);
+    const blobs = [], list = [];
+    for (const v of vs) {
+      const b = await getBlob(v.id);
+      if (!b) continue;                       // a video whose file is missing can't be carried over
+      blobs.push(b);
+      const { thumbFixed, ...meta } = v;      // thumbFixed is this device's own note; the other device checks again
+      list.push({ ...meta, size: b.size, payloadName: (payload(v.payloadId) || {}).name || "" });
+    }
+    const head = enc.encode(JSON.stringify({ kind: "mv-kiosk-category", version: 1, exported: new Date().toISOString(), from: DEVICE,
+      category: { id: sec.id, name: sec.name, order: i + 1, custom: !!sec.custom, restricted: !!restrictedSecs()[sec.id], hidden: !!sec.hidden },
+      videos: list }));
+    const blob = new Blob([BK_MAGIC, String(head.length).padStart(12, "0") + "\n", head, ...blobs], { type: "application/octet-stream" });
+    const name = `MV Kiosk - ${safeName(sec.name)} - ${stamp()}.mvkiosk`;
+    return { label: sec.name, detail: `${list.length} video${list.length === 1 ? "" : "s"}`,
+      file: new File([blob], name, { type: "application/octet-stream" }) };
+  }
+  async function buildBackup() {
+    const files = [{ label: "Settings", detail: "names, order, Restricted, Hidden",
+      file: new File([JSON.stringify(settingsBackup(), null, 1)], `MV Kiosk settings - ${stamp()}.json`, { type: "application/json" }) }];
+    const secs = [...(CFG.sections || [])];
+    // Videos whose payload has no known section are kept too, under "More".
+    if (videos.some((v) => secOfVideo(v) === "more") && !secs.some((s) => s.id === "more")) secs.push({ id: "more", name: "More" });
+    for (const [i, sec] of secs.entries()) files.push(await categoryBackup(sec, i));
+    return files;
+  }
+
+  // iPad and iPhone: the Share sheet (AirDrop, Save to Files...). A computer, or a browser that can't share files: a download.
+  const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  const canShareFiles = (files) => { try { return touch && !!navigator.canShare && navigator.canShare({ files }); } catch { return false; } };
+  function download(file) {
+    const url = URL.createObjectURL(file), a = el("a", { href: url, download: file.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  async function sendFiles(files, note) {
+    if (canShareFiles(files)) {
+      try { await navigator.share({ files }); note.textContent = `Shared ${files.length === 1 ? files[0].name : `${files.length} files`}.`; }
+      catch (e) { note.textContent = e && e.name === "AbortError" ? "" : `Could not share: ${e && e.message ? e.message : e}`; }
+      return;
+    }
+    for (const [i, f] of files.entries()) { if (i) await new Promise((r) => setTimeout(r, 400)); download(f); }
+    note.textContent = files.length === 1 ? `Downloaded ${files[0].name}.` : `Downloaded ${files.length} files.`;
+  }
+
+  // Reads a file chosen with Import backup and says what it is.
+  async function readBackup(file) {
+    const start = await file.slice(0, BK_MAGIC.length + 13).text();
+    if (start.startsWith(BK_MAGIC)) {
+      const n = parseInt(start.slice(BK_MAGIC.length, BK_MAGIC.length + 12), 10), at = BK_MAGIC.length + 13;
+      if (!Number.isFinite(n) || n <= 0) throw new Error("its header is damaged");
+      const head = JSON.parse(await file.slice(at, at + n).text());
+      let off = at + n;
+      for (const v of head.videos) { v.offset = off; off += v.size; }
+      if (off > file.size) throw new Error("the file is incomplete (the transfer may have stopped early). Send it again");
+      return { kind: "category", head };
+    }
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { data = null; }
+    if (data && data.kind === BK_SETTINGS) return { kind: "settings", data };
+    throw new Error("it is not a kiosk backup file");
+  }
+
+  // Custom categories after an import: the file's custom categories (in its order) first, then any this device has
+  // that the file doesn't, so nothing on this device is lost.
+  function applySettingsBackup(data) {
+    const cats = (data.categories || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    const known = new Set((CFG.sections || []).filter((s) => !s.custom).map((s) => s.id));
+    const mine = readList(CUSTOM_KEY);
+    const custom = cats.filter((c) => c.custom && c.id).map((c) => ({ id: c.id, name: c.name || "New category" }));
+    for (const c of mine) if (!custom.some((x) => x.id === c.id)) custom.push(c);
+    const names = {};
+    for (const c of cats) if (!c.custom && known.has(c.id) && c.name) {
+      const base = ((CFG.sections || []).find((s) => s.id === c.id) || {}).baseName;
+      if (c.name !== base) names[c.id] = c.name;
+    }
+    const restr = {}, hidden = [];
+    for (const c of cats) { if (c.restricted) restr[c.id] = true; if (c.hidden) hidden.push(c.id); }
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+    localStorage.setItem(SEC_KEY, JSON.stringify(names));
+    localStorage.setItem(RESTR_KEY, JSON.stringify(restr));
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+    if (data.payloadNames) localStorage.setItem(NAMES_KEY, JSON.stringify(data.payloadNames));
+    if (data.payloadDescriptions) localStorage.setItem(DESC_KEY, JSON.stringify(data.payloadDescriptions));
+    return `Settings applied: ${cats.length} categor${cats.length === 1 ? "y" : "ies"}.`;
+  }
+
+  // Adds a category file's category (when this device doesn't have it) and its videos.
+  async function importCategory(file, head, progress) {
+    const c = head.category || {};
+    const secs = CFG.sections || [];
+    // Same category: same id, or (for one added in Settings) the same name.
+    let sec = secs.find((s) => s.id === c.id)
+      || (c.custom ? secs.find((s) => s.custom && s.name.trim().toLowerCase() === String(c.name || "").trim().toLowerCase()) : null);
+    let added = false, secId = sec ? sec.id : c.id;
+    if (!sec && c.id && c.id !== "more") {
+      // A category this device doesn't have: added like one made with + Add category.
+      const list = readList(CUSTOM_KEY);
+      if (!list.some((x) => x.id === c.id)) list.push({ id: c.id, name: c.name || "New category" });
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
+      if (c.restricted) { const r = restrictedSecs(); r[c.id] = true; localStorage.setItem(RESTR_KEY, JSON.stringify(r)); }
+      if (c.hidden) { const h = readList(HIDDEN_KEY); if (!h.includes(c.id)) h.push(c.id); localStorage.setItem(HIDDEN_KEY, JSON.stringify(h)); }
+      added = true;
+    }
+    // Where each video goes. Its own payload when this device has it in the same category; otherwise the category's
+    // place for any number of videos. A fixed object that already shows another video keeps it, and the imported one
+    // goes after the category's other videos instead.
+    const fixedIds = new Set(fixedOf(secId).map((p) => p.id));
+    const inlineId = sec ? (inlineOf(secId) || {}).id : `cus-${c.id}`;
+    const okPayload = (pid) => { const p = payload(pid); return p && (p.section || "more") === secId; };
+    const counts = {};
+    let ok = 0, same = 0;
+    for (const [i, v] of head.videos.entries()) {
+      progress(`Adding ${c.name || "category"}: video ${i + 1} of ${head.videos.length}…`);
+      const { offset, size, payloadName, ...meta } = v;
+      const have = videos.find((x) => x.id === meta.id);
+      let pid = added ? (meta.payloadId === `cus-${c.id}` ? meta.payloadId : inlineId) : okPayload(meta.payloadId) ? meta.payloadId : inlineId;
+      if (!pid) pid = (fixedOf(secId)[0] || {}).id;
+      if (!pid) continue;
+      if (fixedIds.has(pid) && !meta.hidden && videos.some((x) => x.payloadId === pid && !x.hidden && x.id !== meta.id)) pid = inlineId || pid;
+      const p = payload(pid);
+      const categoryId = p && p.categories.some((k) => k.id === meta.categoryId) ? meta.categoryId : p ? p.categories[0].id : meta.categoryId || "overview";
+      let order = meta.order;
+      if (pid !== meta.payloadId) {
+        const key = `${pid}|${categoryId}`;
+        counts[key] ??= videos.filter((x) => placeKey(x) === key).reduce((m, x) => Math.max(m, Number.isFinite(x.order) ? x.order : 0), 0);
+        order = ++counts[key];
+      }
+      const rec = { ...meta, payloadId: pid, categoryId, order, size, imported: Date.now() };
+      // Already on this device (the same video, same size): its details are updated, the file is not stored again.
+      const blob = have && (await getBlob(meta.id));
+      if (blob && blob.size === size) {
+        const d = await db(); const tx = d.transaction("meta", "readwrite"); tx.objectStore("meta").put({ ...have, ...rec, payloadId: have.payloadId, categoryId: have.categoryId, order: have.order }); await done(tx);
+        same++;
+      } else {
+        await putVideo(rec, file.slice(offset, offset + size, meta.type || "video/mp4"));
+        ok++;
+      }
+      videos = await allMeta();
+    }
+    return `${c.name || "Category"}: ${added ? "category added, " : ""}${ok} video${ok === 1 ? "" : "s"} added` +
+      (same ? `, ${same} already on this ${DEVICE}` : "") + ".";
+  }
+
+  async function importFiles(files, note) {
+    const lines = [];
+    let changed = false;
+    // Settings first, so a category file imported with it lands in the right place.
+    const read = [];
+    for (const f of files) {
+      try { read.push({ f, ...(await readBackup(f)) }); }
+      catch (e) { lines.push(`${f.name}: not imported, ${e && e.message ? e.message : e}.`); }
+    }
+    read.sort((a, b) => (a.kind === "settings" ? 0 : 1) - (b.kind === "settings" ? 0 : 1));
+    for (const r of read) {
+      try {
+        if (r.kind === "settings") { lines.push(applySettingsBackup(r.data)); changed = true; }
+        else { lines.push(await importCategory(r.f, r.head, (t) => { note.textContent = t; })); changed = true; }
+      } catch (e) {
+        lines.push(`${r.f.name}: not imported, ${e && e.message ? e.message : e}. The ${DEVICE} may be out of space.`);
+      }
+    }
+    note.textContent = lines.join(" ");
+    if (changed) {
+      sessionStorage.setItem("kioskImportNote", lines.join(" "));
+      draft = null;
+      setTimeout(() => location.reload(), 1200);
+    }
+  }
+
+  // The Backup part of Settings.
+  function backupSection() {
+    const note = el("div", { class: "bk-note", id: "bkNote", role: "status" });
+    const list = el("div", { class: "bk-list" });
+    const verb = touch ? "Share" : "Download";
+    const exportBtn = el("button", { type: "button", class: "bk-btn" }, "Export backup for import");
+    exportBtn.addEventListener("click", async () => {
+      exportBtn.disabled = true; note.textContent = "Preparing backup files…"; list.replaceChildren();
+      try {
+        const files = await buildBackup();
+        const all = files.map((x) => x.file);
+        const total = all.reduce((t, f) => t + f.size, 0);
+        list.append(...files.map((x) => el("div", { class: "bk-row" },
+          el("span", { class: "bk-name" }, x.label), el("span", { class: "bk-info" }, `${x.detail} · ${fmtBytes(x.file.size)}`),
+          el("button", { type: "button", class: "bk-send", onclick: () => sendFiles([x.file], note) }, verb))),
+          el("button", { type: "button", class: "bk-btn bk-all", onclick: () => sendFiles(all, note) }, `${verb} all ${all.length} files (${fmtBytes(total)})`));
+        note.textContent = touch
+          ? "Tap Share beside a file and pick AirDrop (or Save to Files). Send the Settings file first. If one transfer fails, send just that file again."
+          : "Click Download beside a file, or Download all.";
+      } catch (e) { note.textContent = `Could not make the backup: ${e && e.message ? e.message : e}`; }
+      finally { exportBtn.disabled = false; }
+    });
+    const pick = el("input", { type: "file", multiple: "", hidden: "" });
+    const importBtn = el("button", { type: "button", class: "bk-btn" }, "Import backup");
+    importBtn.addEventListener("click", () => pick.click());
+    pick.addEventListener("change", async () => {
+      const files = [...pick.files]; pick.value = ""; if (!files.length) return;
+      importBtn.disabled = exportBtn.disabled = true;
+      try { await importFiles(files, note); } finally { importBtn.disabled = exportBtn.disabled = false; }
+    });
+    return [el("h4", {}, "Backup"),
+      el("ul", { class: "s-hint s-bullets" },
+        ...["Export backup for import makes a Settings file and one file per category with its videos, titles, descriptions, order and thumbnails. Videos are copied unchanged.",
+            `Import backup: tap it, then Choose File, and pick a backup file (AirDropped files are in Files > Downloads). A Settings file applies its settings; a category file adds that category and its videos to this ${DEVICE}.`,
+            "Import saves right away; Save and Cancel below don't affect it."].map((t) => el("li", {}, t))),
+      el("div", { class: "bk-actions" }, exportBtn, importBtn, pick), list, note];
+  }
+  function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
+
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsSave").addEventListener("click", saveSettings);
   $("#settingsCancel").addEventListener("click", () => { draft = null; $("#settingsDlg").close(); });
@@ -1125,6 +1361,9 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     try { videos = await allMeta(); } catch (e) { console.error(e); videos = []; }
     render(); resetIdle();
+    // After an import the page reloads: Settings opens again with what was imported.
+    const imported = sessionStorage.getItem("kioskImportNote");
+    if (imported) { sessionStorage.removeItem("kioskImportNote"); openSettings(); const n = $("#bkNote"); if (n) { n.textContent = imported; n.scrollIntoView({ block: "nearest" }); } }
     repairThumbs();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("Service worker failed", e));
