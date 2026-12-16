@@ -217,7 +217,7 @@
   #settingsDlg .s-head p { margin: 0; color: var(--muted); font-size: 15px; }
   #settingsDlg .s-device { color: var(--text); }
   #settingsDlg .s-body { flex: 1; overflow-y: auto; padding: 4px 26px 10px; -webkit-overflow-scrolling: touch; }
-  #settingsDlg .actions { margin: 0; padding: 14px 26px calc(26px + env(safe-area-inset-bottom)); border-top: 1px solid var(--panel-2); }
+  #settingsDlg .actions { margin: 0; padding: 14px 26px 12px; border-top: 1px solid var(--panel-2); }
   /* On iPad and iPhone, vh counts the screen as if Safari's toolbars were hidden, so a 92vh panel ran under them and
      cut off Cancel, Save and the panel's bottom edge. dvh is the height actually visible, so the whole panel shows. */
   @supports (height: 100dvh) { #settingsDlg { max-height: 92dvh; } }
@@ -459,7 +459,7 @@
     }
     #settingsDlg .s-head { padding: 16px 16px 4px; }
     #settingsDlg .s-body { padding: 4px 16px 10px; }
-    #settingsDlg .actions { padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); }
+    #settingsDlg .actions { padding: 10px 16px 14px; }
     .srow { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
     .srow > * { grid-column: auto; }
     .srow .s-thumb { width: 96px; }
