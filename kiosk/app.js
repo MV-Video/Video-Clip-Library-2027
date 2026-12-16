@@ -752,47 +752,61 @@
     // Use first frame goes back to the video's own.
     const pic = el("span", { class: "s-thumb e-thumb" });
     const picFile = el("input", { type: "file", accept: "image/*", hidden: "" });
+    // Take photo opens the camera straight away; the plain picker above offers the Photo Library and Files.
+    const camFile = el("input", { type: "file", accept: "image/*", capture: "environment", hidden: "" });
     const changePic = el("button", { type: "button", class: "e-big" },
       icon(`<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`), "Change thumbnail");
-    const resetPic = el("button", { type: "button", class: "e-btn" }, "Use first frame");
+    // Change thumbnail opens a short menu: Use first frame, Photo Library or Files, Take photo.
+    const menuItem = (label, path, onclick) => { const b = el("button", { type: "button", class: "e-menu-item" }, icon(path), label); b.addEventListener("click", () => { closeMenu(); onclick(); }); return b; };
+    const resetPic = menuItem("Use first frame", `<rect x="2.5" y="5" width="14" height="14" rx="2.5"/><path d="M16.5 10l5-3v10l-5-3"/>`, () => useFirstFrame());
+    const libPic = menuItem("Photo Library or Files", `<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`, () => picFile.click());
+    const camPic = menuItem("Take photo", `<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>`, () => camFile.click());
+    // A computer has no camera to take a thumbnail with here, so Take photo is only offered on touch screens.
+    camPic.hidden = !(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+    const menu = el("div", { class: "e-menu", role: "menu", hidden: "" }, resetPic, libPic, camPic);
+    const closeMenu = () => { menu.hidden = true; changePic.setAttribute("aria-expanded", "false"); };
     const cap = el("span", { class: "e-cap" });
     const note = el("div", { class: "e-note" });
     const showPic = () => {
       pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : !d.v && !d.file ? "" : "▶");
       pic.classList.toggle("bars", !d.thumb && !d.v && !d.file);
-      resetPic.hidden = d.firstFrame || (!d.v && !d.file);
+      // Use first frame needs a video; it is ticked when the first frame is what's in use.
+      resetPic.disabled = !d.v && !d.file;
+      resetPic.classList.toggle("on", !!d.firstFrame && !!d.thumb);
       cap.textContent = d.customThumb ? "Thumbnail: your picture"
         : d.thumb ? "Thumbnail: first frame of the video (automatic)"
         : "The video's first frame becomes the thumbnail automatically.";
     };
-    changePic.addEventListener("click", () => picFile.click());
-    picFile.addEventListener("change", async () => {
-      const f = picFile.files[0]; picFile.value = ""; if (!f) return;
+    changePic.setAttribute("aria-haspopup", "menu"); changePic.setAttribute("aria-expanded", "false");
+    changePic.addEventListener("click", () => { menu.hidden = !menu.hidden; changePic.setAttribute("aria-expanded", String(!menu.hidden)); });
+    for (const inp of [picFile, camFile]) inp.addEventListener("change", async () => {
+      const f = inp.files[0]; inp.value = ""; if (!f) return;
       note.textContent = "";
       try { d.thumb = await imageThumb(f); d.customThumb = true; d.firstFrame = false; showPic(); }
       catch (e) { note.textContent = e.message || "That picture could not be used."; }
     });
-    resetPic.addEventListener("click", async () => {
+    const useFirstFrame = async () => {
       note.textContent = "";
       const src = d.v ? await getBlob(d.v.id) : d.file;
       const t = src ? (await probe(src)).thumb : null;
       if (!t) { note.textContent = "Could not read the video's first frame."; return; }
       d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
-    });
+    };
     showFile(); showPic();
     const del = el("button", { type: "button", class: "s-del" }, "Delete");
     const gone = el("div", { class: "e-gone" }, `This video is deleted from this ${DEVICE} when you tap Save.`);
     const sync = () => {
       del.textContent = d.del ? "Undo delete" : "Delete";
       gone.hidden = !d.del;
-      for (const f of [title, place, desc, order, changePic, resetPic, fileBtn]) f.disabled = d.del;
+      for (const f of [title, place, desc, order, changePic, fileBtn]) f.disabled = d.del;
+      if (d.del) closeMenu();
     };
     del.addEventListener("click", () => { d.del = !d.del; sync(); });
     body.replaceChildren(
       el("div", { class: "e-top" },
-        el("div", { class: "e-pic" }, pic, cap, picFile),
+        el("div", { class: "e-pic" }, pic, cap, picFile, camFile),
         el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, d.v ? null : fileBtn, fileInp,
-          changePic, resetPic)),
+          el("div", { class: "e-menu-wrap" }, changePic, menu))),
       field("Title", title), field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, orderField, d.v ? del : null),
       visHint, gone, note);
