@@ -302,30 +302,33 @@
   #entryDlg .e-vishint { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.35; }
   #entryDlg .e-vishint[hidden], #entryDlg .e-field[hidden] { display: none; }
   dialog h3:focus { outline: none; }
-  /* Hide / Unhide button: Hide is a plain gray button; Unhide (the item is hidden) is outlined in blue. */
-  .hide-btn { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 10px;
-    padding: 9px 14px; font-size: 15px; font-weight: 600; min-width: 84px; }
-  .hide-btn.on { background: transparent; border-color: var(--accent); color: var(--accent); }
-  .hide-btn:disabled { opacity: .45; }
-  #entryDlg .hide-btn { border-radius: 12px; padding: 12px 16px; font-size: 16px; min-width: 96px; }
   #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
-  /* Settings: the categories, one row each: name, the Restricted and Under Development checkboxes, Hide. */
+  /* Settings: the categories, one row each: name, then four checkbox columns (Restricted, Under Development, Hide, Delete),
+     each with its title right above it. */
   .cat-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
-  /* The name field is 30% narrower than the full width it used to take (about 270px on iPad, was about 385px). */
-  .cat-row { display: grid; grid-template-columns: minmax(0, 270px) 150px 96px; justify-content: space-between; gap: 14px; align-items: center; }
-  /* The two checkbox columns share one heading; each box sits centered in its half. */
-  .cat-flags { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; }
-  .cat-flags input { width: 26px; height: 26px; margin: 0; }
-  .cat-flags .flag-restr { accent-color: #dc2626; }
-  .cat-flags .flag-dev { accent-color: #16a34a; }
+  .cat-row { display: grid; grid-template-columns: minmax(0, 270px) repeat(4, 84px); justify-content: space-between; gap: 12px; align-items: center; justify-items: center; }
+  .cat-row > input[type=text] { justify-self: stretch; }
+  .cat-row .cat-flag { width: 26px; height: 26px; margin: 0; }
+  .cat-flag.flag-restr { accent-color: #dc2626; }
+  .cat-flag.flag-dev { accent-color: #16a34a; }
+  .cat-flag.flag-hide { accent-color: var(--accent); }
+  .cat-flag.flag-del { accent-color: var(--danger); }
   .cat-head { align-items: end; margin-bottom: -4px; }
-  .cat-head .cat-flags-h { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; }
-  /* The heading's words match their checkboxes: Restricted red, Under Development green. */
+  .cat-head > span { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; hyphens: manual; overflow-wrap: normal; }
+  /* Each title matches its checkbox: Restricted red, Under Development green, Hide blue, Delete red. */
   .cat-head .h-restr { color: #ef4444; }
   .cat-head .h-dev { color: #22c55e; }
-  @media (min-width: 361px) { .cat-head .h-dev { white-space: nowrap; } }
-  .cat-row .hide-btn { width: 100%; min-width: 0; }
-  .cat-row.hid > :not(.hide-btn) { opacity: .45; }
+  .cat-head .h-hide { color: var(--accent); }
+  .cat-head .h-del { color: var(--danger); }
+  /* A hidden category's name is dimmed; one ticked for Delete is struck through in red until Save. */
+  .cat-row.hid > input[type=text] { opacity: .45; }
+  .cat-row.del > input[type=text] { opacity: .6; text-decoration: line-through; text-decoration-color: var(--danger); }
+  /* "Are you sure?" box, with Yes and No. */
+  #askDlg { width: min(440px, 92vw); }
+  #askDlg h3 { margin-bottom: 10px; font-size: 21px; }
+  #askDlg p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.4; }
+  #askDlg .actions button { min-width: 96px; }
+  #askDlg #askYes { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
   /* Settings: Hidden videos, each with Open to bring up its video screen. */
   .hid-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
   .hid-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
@@ -456,16 +459,17 @@
     .srow .s-thumb { width: 96px; }
     .srow .s-text, .srow .s-place { grid-column: 1 / -1; }
     .prow { grid-template-columns: 1fr; gap: 4px; }
-    .cat-row { grid-template-columns: minmax(0, 1fr) 104px 76px; gap: 8px; }
-    .cat-head .cat-flags-h { font-size: 12px; }
-    .cat-row .hide-btn { padding: 8px 6px; font-size: 14px; }
+    /* Phones: four narrow checkbox columns (titles in small type, "Under Development" on two lines) so the name box keeps room. */
+    .cat-row { grid-template-columns: minmax(0, 1fr) repeat(4, 50px); gap: 3px; }
+    #settingsDlg .cat-row > input[type=text] { padding-left: 8px; padding-right: 6px; font-size: 15px; }
+    .cat-head > span { font-size: 10px; }
   }
-  /* Smallest phones (iPhone SE): narrower checkbox and Hide columns, so the name box keeps room. */
+  /* Smallest phones (320 points wide): the name box takes its own line, with the four checkboxes under their titles below it. */
   @media (max-width: 360px) {
-    .cat-row { grid-template-columns: minmax(0, 1fr) 72px 62px; gap: 6px; }
-    .cat-flags input { width: 24px; height: 24px; }
-    .cat-head .cat-flags-h { font-size: 11px; }
-    .cat-row .hide-btn { padding: 8px 2px; font-size: 13px; }
+    .cat-row { grid-template-columns: repeat(4, 1fr); row-gap: 6px; }
+    .cat-row > input[type=text] { grid-column: 1 / -1; }
+    .cat-head > span:first-child { display: none; }
+    .cat-list { gap: 14px; }
   }
   /* Phone card size: portrait shows about two objects; landscape sizes them by height so a whole card fits. */
   @media (max-width: 600px) {
@@ -607,6 +611,15 @@
       <div class="storage" id="storageInfo"></div>
       <button type="button" id="settingsCancel">Cancel</button>
       <button type="button" id="settingsSave" class="primary">Save</button>
+    </div>
+  </dialog>
+
+  <dialog id="askDlg">
+    <h3 id="askTitle">Are you sure?</h3>
+    <p id="askText"></p>
+    <div class="actions">
+      <button type="button" id="askNo">No</button>
+      <button type="button" id="askYes">Yes</button>
     </div>
   </dialog>
 

@@ -47,10 +47,12 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - **Change** its thumbnail to a picture from the Photo Library (or Files). The picture is trimmed to fit the 16:9 tile. **First frame** puts back the video's own thumbnail, which is its first frame,
 - **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
 
-Each category row in Settings has its name box, two checkboxes under the heading **Restricted and Under Development**, and **Hide**:
+Each category row in Settings has its name box and four checkboxes, each with its title right above its column: **Restricted**, **Under Development**, **Hide** and **Delete**:
 
 - **Restricted** (left, red): every tile in the category shows a red circle with a line through it and does nothing when tapped.
 - **Under Development** (right, green): every tile in the category shows the empty-object picture (a square in a circle) in green, in place of its thumbnail, and its title reads "Under Development" in place of the payload or video name. Its videos still play and its empty tiles still add videos. If both are ticked, Restricted wins.
+- **Hide** (blue): the category is left off Home and the bottom bar until unticked. Its videos are kept as they are; they are not set to Hidden, and come back with the category.
+- **Delete** (red): asks "Are you sure?" with **Yes** and **No**. Yes marks the row (its name is struck through); when you tap **Save**, the category is removed and every video in it is set to Hidden, so it is kept and listed under **Hidden videos**, where **Open** lets you move it to another category. Untick Delete before Save to keep the category. A category that came with the kiosk (SAR, Medical...) can't be brought back once deleted and saved, except by importing a settings backup made before.
 
 The bottom of Settings shows how many videos are stored and how much space they use.
 
