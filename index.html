@@ -212,7 +212,8 @@
   /* Settings: categories (name, Restricted, Hide / Unhide) and the list of hidden videos. */
   #settingsDlg { width: min(760px, 96vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
   #settingsDlg[open] { display: flex; }
-  #settingsDlg .s-head { padding: 22px 26px 6px; }
+  /* The fixed top (title and device note) has a thin gray line under it, like the one above Cancel and Save. */
+  #settingsDlg .s-head { padding: 22px 26px 10px; border-bottom: 1px solid var(--panel-2); }
   #settingsDlg .s-head h3 { margin: 0 0 4px; }
   #settingsDlg .s-head p { margin: 0; color: var(--muted); font-size: 15px; }
   #settingsDlg .s-device { color: var(--text); }
@@ -457,9 +458,10 @@
     @supports (height: 100dvh) {
       #settingsDlg { max-height: calc(100dvh - env(safe-area-inset-top) - 6.7vh - env(safe-area-inset-bottom) - 10px); }
     }
-    #settingsDlg .s-head { padding: 16px 16px 4px; }
+    #settingsDlg .s-head { padding: 16px 16px 8px; }
     #settingsDlg .s-body { padding: 4px 16px 10px; }
-    #settingsDlg .actions { padding: 10px 16px 14px; }
+    /* The space-used sentences sit one line lower, just above Cancel and Save. */
+    #settingsDlg .actions { padding: 20px 16px 14px; row-gap: 2px; }
     .srow { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
     .srow > * { grid-column: auto; }
     .srow .s-thumb { width: 96px; }
@@ -524,11 +526,11 @@
     nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom) * .5); }
     nav#crumbs button.chip { padding-top: 8px; padding-bottom: 8px; }
   }
-  /* Phone held upright: the category bar is about 20% less tall, so the tiles show more of their text, and its titles
-     sit lower, though still above the home indicator so they stay easy to press. */
+  /* Phone held upright: a slim category bar right at the bottom of the screen, with the same space below its titles
+     as above them, so the tiles show more of their text. */
   @media (max-width: 600px) and (orientation: portrait) {
-    nav#crumbs { min-height: 0; padding-top: 0; padding-bottom: max(10px, calc(env(safe-area-inset-bottom) - 24px)); }
-    nav#crumbs button.chip { padding-top: 6px; padding-bottom: 6px; }
+    nav#crumbs { min-height: 0; padding-top: 3px; padding-bottom: 3px; }
+    nav#crumbs button.chip { padding-top: 5px; padding-bottom: 5px; line-height: 1.15; }
   }
   /* iPad only (app.js adds the ipad class): the red, yellow and green window buttons end about 100px from the left
      edge. The logo and title start 120px in (28px header padding + 92px), half the old gap to the buttons, and keep
