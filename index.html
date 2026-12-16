@@ -102,6 +102,12 @@
   .card:active { transform: scale(.97); }
   .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--panel-2); }
   .card .label { padding: 12px 16px 16px; font-size: 20px; font-weight: 600; }
+  /* A tile's title is two lines at most, so a long title can't make its tile (and its row) taller than the others. */
+  /* Its bottom space is a margin, not padding, so a cut-off third line can't show through it. */
+  .card.obj .label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25;
+    padding-bottom: 0; margin-bottom: 16px; }
+  /* A tile's picture is always 4:3, set by its width, whatever size the thumbnail picture itself is. */
+  .card.obj > img { height: auto; max-width: 100%; aspect-ratio: 4 / 3; flex: none; }
   .card .sub { padding: 0 18px 16px; margin-top: -10px; color: var(--muted); font-size: 16px; }
   /* Short description: under the title, above the video count (or the clip's length). Two lines at most. */
   .card .desc { padding: 0 18px; margin: -10px 0 14px; color: var(--text); opacity: .78; font-size: 16px; line-height: 1.35;
@@ -350,6 +356,7 @@
     .head { gap: 10px; margin: 4px 0 10px; }
     button.back { padding: 7px 12px 7px 10px; font-size: 16px; }
     .card .label { padding: 8px 12px 10px; font-size: 16px; }
+    .card.obj .label { padding-bottom: 0; margin-bottom: 10px; }
     .card.clip .label { font-size: 15px; }
     .card .sub, .card .dur { padding: 0 12px 10px; margin-top: -6px; font-size: 13px; }
     .card .desc { padding: 0 12px; margin: -6px 0 8px; font-size: 13px; }
@@ -430,6 +437,12 @@
      since they fit without shrinking. Shorter phones keep two rows. */
   @media (max-width: 600px) and (min-height: 800px) {
     .home-row .group-cards { grid-template-columns: repeat(var(--cols3, 1), var(--phone-card)); }
+    /* Three rows must fit between the header and the bottom bar, with the status bar and camera area taken off:
+       tiles get narrower (and so shorter) on a screen that is not quite tall enough, never pushed off the bottom. */
+    :root { --phone-card: clamp(120px, min(42vw, calc((100vh - 460px - env(safe-area-inset-top)) / 2.25)), 200px); }
+    @supports (height: 100dvh) {
+      :root { --phone-card: clamp(120px, min(42vw, calc((100dvh - 460px - env(safe-area-inset-top)) / 2.25)), 200px); }
+    }
   }
   @media (max-height: 500px) and (orientation: landscape) {
     /* Tile picture height = screen height minus the header, group title, tile text and bottom bar. */
@@ -437,6 +450,7 @@
     .section-h { margin: 2px 0 6px; }
     main { padding-top: 4px; padding-bottom: 4px; }
     .card .label { padding: 6px 12px 4px; }
+    .card.obj .label { padding-bottom: 0; margin-bottom: 4px; }
     .card .sub, .card .dur { padding-bottom: 6px; margin-top: 0; }
     /* Phone sideways: a shorter bottom bar (about 20% less tall), so the tiles get more height. The home indicator
        area below the buttons is halved too; the buttons still sit above it. */
