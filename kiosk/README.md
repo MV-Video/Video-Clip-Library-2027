@@ -54,6 +54,13 @@ Each category row in Settings has its name box, two checkboxes under the heading
 
 The bottom of Settings shows how many videos are stored and how much space they use.
 
+## Backup: move settings and videos to another iPad or iPhone
+
+At the bottom of Settings, under **Backup**:
+
+- **Export backup for import** makes a list of files: one **Settings** file (`.json`: category names and order, Restricted and Hidden, payload names and descriptions) and one file per category (`.mvkiosk`) holding that category's videos with their titles, descriptions, order and thumbnails. The video files are copied byte for byte, never re-encoded. On iPad and iPhone, tap **Share** beside a file and pick AirDrop or Save to Files; on a computer, **Download**. One file per category keeps each transfer small, and if one fails only that file needs sending again.
+- **Import backup** (on the other device): tap it, then **Choose File**, and pick one or more backup files (AirDropped files land in Files > Downloads). A Settings file applies its settings; a category file adds that category (if the device doesn't have it) and its videos. Importing the same file twice doesn't store a video twice, and a file that arrived cut short is refused with a message. Import saves right away and the page reloads.
+
 The top of Settings also holds the short **description** under each payload's name on Home (defaults come from `config.js`).
 
 Nothing changes until you tap **Save**; **Cancel** throws the edits away. Settings are saved on that iPad only, like the videos themselves.
