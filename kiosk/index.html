@@ -90,6 +90,12 @@
   /* Once an object has a video, its thumbnail shows and the number moves to a small badge in the corner. */
   .card .badge { position: absolute; top: 10px; left: 10px; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px;
     display: grid; place-items: center; background: rgba(15,23,42,.8); color: #fff; font-size: 16px; font-weight: 700; z-index: 2; }
+  /* Green mark: a small green circle in the lower right corner of a tile's picture when the object has an uploaded video.
+     .vmark is a see-through box the size of the picture (4:3 on Home, 16:9 on a clip card) laid over it. */
+  .card .vmark { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 4 / 3; pointer-events: none; z-index: 2; }
+  .card .vmark.wide { aspect-ratio: 16 / 9; }
+  .card .vdot { position: absolute; right: 9px; bottom: 9px; width: 16px; height: 16px; border-radius: 50%;
+    background: #22c55e; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.55); }
   .card .dur { color: var(--muted); font-size: 16px; padding: 0 18px 16px; margin-top: -10px; }
   .card.clip .label { font-size: 18px; }
   /* Empty slot: looks like every other card, with a plain gray picture. It never plays. */
@@ -419,6 +425,7 @@
     .card .sub, .card .dur { padding: 0 12px 10px; margin-top: -6px; font-size: 13px; }
     .card .desc { padding: 0 12px; margin: -6px 0 8px; font-size: 13px; }
     .card .badge { top: 6px; left: 6px; min-width: 24px; height: 24px; font-size: 13px; }
+    .card .vdot { right: 6px; bottom: 6px; width: 12px; height: 12px; border-width: 1.5px; }
     .objpic .num { font-size: 20px; }
     .empty { font-size: 15px; padding: 16px 4px; }
     .stack { margin: 8px 12px 0; }

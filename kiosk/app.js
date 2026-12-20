@@ -127,7 +127,17 @@
     `<circle cx="80" cy="60" r="26" fill="none" stroke="${DEV_GREEN}" stroke-width="4.5"/>` +
     `<rect x="67.5" y="47.5" width="25" height="25" rx="3.5" fill="${DEV_GREEN}"/></svg>`);
   const thumbOf = (v) => (isRestricted(v) ? RESTRICTED_PIC : isDev(v) ? DEV_PIC : v.thumb);
-  const subOf = (v) => (isRestricted(v) ? "Restricted" : fmtDur(v.duration) || "\u00a0");
+  // A video object can be saved with only a picture (noVideo: true) and its video added later. Its picture shows on
+  // its tile all the same; it never plays, and unlocked, tapping it opens its entry to add the video.
+  const hasVideo = (v) => !!v && !v.noVideo;
+  const subOf = (v) => (isRestricted(v) ? "Restricted" : !hasVideo(v) ? "No video yet" : fmtDur(v.duration) || "\u00a0");
+  // What tapping a video's tile does: play it; a picture-only object opens its entry (unlocked) or does nothing.
+  const tapOf = (v) => (isRestricted(v) ? null : hasVideo(v) ? () => play(v)
+    : document.body.classList.contains("locked") ? null : () => openEntry(v));
+  // The small green circle in a tile picture's lower right corner: this object has an uploaded video.
+  // wide: the picture is 16:9 (a clip card) instead of 4:3 (a Home tile).
+  const vidMark = (v, wide) => (hasVideo(v) && !isRestricted(v)
+    ? el("span", { class: wide ? "vmark wide" : "vmark", "aria-hidden": "true" }, el("span", { class: "vdot" })) : null);
   // A tile in an Under Development category is titled "Under Development" in place of its video or payload name.
   const DEV_TITLE = "Under Development";
   const titleOf = (v) => (isDev(v) ? DEV_TITLE : v.title);
@@ -223,7 +233,7 @@
         // each one the same size and look as every other object.
         if (p.inline) {
           const vs = vidsFor(p.id);
-          for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], titleOf(v), null, subOf(v), isRestricted(v) ? null : () => play(v)));
+          for (const v of vs) cards.append(objCard(++num, [thumbOf(v)], titleOf(v), null, subOf(v), tapOf(v), false, false, v));
           for (let i = vs.length; i < inlineTiles(p); i++) {
             const n = ++num;
             cards.append(emptyCard(n, `Video ${n}`, null, () => openEntry(null, p.id, p.categories[0].id, i + 1)));
@@ -234,7 +244,7 @@
         // empty, tapping opens a new video entry for it (unlocked only).
         const v = vidsFor(p.id)[0];
         cards.append(v
-          ? objCard(++num, [thumbOf(v)], titleOf(v), v.description || payloadDesc(p), subOf(v), isRestricted(v) ? null : () => play(v))
+          ? objCard(++num, [thumbOf(v)], titleOf(v), v.description || payloadDesc(p), subOf(v), tapOf(v), false, false, v)
           : emptyCard(++num, p.name, payloadDesc(p), () => openEntry(null, p.id, p.categories[0].id, 1)));
       }
       if (!s.payloads.length) cards.append(el("div", { class: "empty" }, "Nothing here yet."));
@@ -287,12 +297,14 @@
   // One numbered object on Home. thumbs are its videos' thumbnails, front first: none (or no thumbnail) shows the
   // gray picture; one shows that thumbnail; more than one shows up to three piled up. The number stays in the corner.
   // slot: an empty Airframe place. Locked, it has nothing to play or add, so it does nothing when tapped.
-  function objCard(num, thumbs, label, desc, sub, onclick, slot, dev) {
+  // v: the video shown, so the tile can carry the green mark when it has an uploaded video.
+  function objCard(num, thumbs, label, desc, sub, onclick, slot, dev, v) {
     const pic = !thumbs.length ? emptyPic(num, false, false, dev)
       : thumbs.length > 1 ? stack(thumbs)
       : thumbs[0] ? el("img", { src: thumbs[0], alt: "" }) : emptyPic(num, false, true);
     const kids = [pic,
       pic.classList.contains("objpic") ? null : el("span", { class: "badge" }, String(num)),
+      v ? vidMark(v) : null,
       el("div", { class: "label" }, label),
       desc ? el("div", { class: "desc" }, desc) : null,
       el("div", { class: "sub" }, sub)];
@@ -412,12 +424,14 @@
     const out = [];
     for (const v of vs) {
       const kids = [thumbOf(v) ? el("img", { class: "thumb16", src: thumbOf(v), alt: "" }) : el("span", { class: "ph16" }, "▶"),
+        vidMark(v, true),
         el("div", { class: "label" }, titleOf(v)),
         v.description ? el("div", { class: "desc" }, v.description) : null,
         el("div", { class: "dur" }, subOf(v))];
-      out.push(isRestricted(v)
+      const tap = tapOf(v);
+      out.push(!tap
         ? el("div", { class: "card clip restricted", "aria-disabled": "true" }, ...kids)
-        : el("button", { class: "card clip", type: "button", onclick: () => play(v) }, ...kids));
+        : el("button", { class: "card clip", type: "button", onclick: tap }, ...kids));
     }
     // Empty slots never play. Unlocked, tapping one opens a new entry for that one video; locked, they do nothing.
     const locked = document.body.classList.contains("locked");
@@ -452,7 +466,7 @@
   /* ---------- Playback ---------- */
   let currentUrl = null, playingVideo = null;
   async function play(v) {
-    if (!v || v.hidden || isRestricted(v)) return;
+    if (!v || v.hidden || isRestricted(v) || !hasVideo(v)) return;
     const blob = await getBlob(v.id);
     if (!blob) { alert("This video file is missing. Please upload it again."); return; }
     if (currentUrl) URL.revokeObjectURL(currentUrl);
@@ -781,15 +795,17 @@
     const visHint = el("div", { class: "e-vishint" }, "Hidden: kept on this device but not shown on Home or in the bottom bar. To bring it back, open Settings (the gear) > Hidden videos > Open, and pick a category.");
     const orderField = field("Order", order);
     const showHidden = () => { visHint.hidden = d.show; orderField.hidden = !d.show; };
-    // Video file: a new entry picks one; a stored video shows its size and length.
+    // Video file: a new entry (or a picture-only object) picks one; a stored video shows its size and length.
+    const needsFile = !d.v || !hasVideo(d.v);
     const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
     const fileInfo = el("span", { class: "e-info" });
     const icon = (path) => { const i = el("span", { "aria-hidden": "true" }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`; return i.firstChild; };
     const fileBtn = el("button", { type: "button", class: "e-big primary" },
       icon(`<rect x="2.5" y="5" width="14" height="14" rx="2.5"/><path d="M16.5 10l5-3v10l-5-3M9.5 9v6M6.5 12h6"/>`), "Add video");
     const showFile = () => {
-      if (d.v) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
-      else fileInfo.textContent = d.file ? `${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}` : "No video chosen yet.";
+      if (!needsFile) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
+      else fileInfo.textContent = d.file ? `${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}`
+        : d.v ? "No video yet: only a picture is saved." : "No video chosen yet. You can save with only a picture.";
     };
     fileBtn.addEventListener("click", () => fileInp.click());
     fileInp.addEventListener("change", async () => {
@@ -822,14 +838,15 @@
     const cap = el("span", { class: "e-cap" });
     const note = el("div", { class: "e-note" });
     const showPic = () => {
-      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : !d.v && !d.file ? "" : "▶");
-      pic.classList.toggle("bars", !d.thumb && !d.v && !d.file);
+      const vid = !needsFile || !!d.file;
+      pic.replaceChildren(d.thumb ? el("img", { src: d.thumb, alt: "" }) : !vid ? "" : "▶");
+      pic.classList.toggle("bars", !d.thumb && !vid);
       // Use first frame needs a video; it is ticked when the first frame is what's in use.
-      resetPic.disabled = !d.v && !d.file;
+      resetPic.disabled = !vid;
       resetPic.classList.toggle("on", !!d.firstFrame && !!d.thumb);
       cap.textContent = d.customThumb ? "Thumbnail: your picture"
         : d.thumb ? "Thumbnail: first frame of the video (automatic)"
-        : "The video's first frame becomes the thumbnail automatically.";
+        : "The video's first frame becomes the thumbnail automatically, or choose a picture now and add the video later.";
     };
     changePic.setAttribute("aria-haspopup", "menu"); changePic.setAttribute("aria-expanded", "false");
     changePic.addEventListener("click", () => { menu.hidden = !menu.hidden; changePic.setAttribute("aria-expanded", String(!menu.hidden)); });
@@ -841,7 +858,7 @@
     });
     const useFirstFrame = async () => {
       note.textContent = "";
-      const src = d.v ? await getBlob(d.v.id) : d.file;
+      const src = d.file || (d.v && hasVideo(d.v) ? await getBlob(d.v.id) : null);
       const t = src ? (await probe(src)).thumb : null;
       if (!t) { note.textContent = "Could not read the video's first frame."; return; }
       d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
@@ -859,7 +876,7 @@
     body.replaceChildren(
       el("div", { class: "e-top" },
         el("div", { class: "e-pic" }, pic, cap, picFile, camFile),
-        el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, d.v ? null : fileBtn, fileInp,
+        el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, needsFile ? fileBtn : null, fileInp,
           el("div", { class: "e-menu-wrap" }, changePic, menu))),
       field("Title", title), field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, orderField, d.v ? del : null),
@@ -904,7 +921,8 @@
   }
   async function saveEntry() {
     const d = entry, btns = [$("#entrySave")], note = $("#entryBody .e-note");
-    if (!d.v && !d.file) { note.textContent = "Choose a video file first."; return; }
+    // A new object needs a video, or at least a picture (its video can be added later).
+    if (!d.v && !d.file && !d.thumb) { note.textContent = "Choose a video file or a thumbnail picture first."; return; }
     btns.forEach((b) => { b.disabled = true; });
     try {
       if (d.v && d.del) {
@@ -915,10 +933,12 @@
         if (target.error) { note.textContent = target.error; return; }
         const { payloadId, categoryId, pos, swap } = target;
         const place = `${payloadId}|${categoryId}`;
-        const base = d.v || {
-          id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
-          type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration, added: Date.now() };
-        const fallback = d.v ? d.v.title : d.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+        const base = { ...(d.v || { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())), added: Date.now() }) };
+        // A video file chosen now: a new object, or a picture-only object getting its video.
+        const adding = !!d.file && (!d.v || !hasVideo(d.v));
+        if (adding) { Object.assign(base, { type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration }); delete base.noVideo; }
+        else if (!d.v) Object.assign(base, { size: 0, duration: 0, noVideo: true });
+        const fallback = d.v ? d.v.title : d.file ? d.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") : "Untitled";
         const rec = { ...base, payloadId, categoryId, title: d.title.trim() || fallback, hidden: !d.show,
                       thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
         const text = d.description.trim();
@@ -927,11 +947,11 @@
         // Moving a video onto an object that already has one: that video takes this one's old object.
         if (swap) recs.push({ ...swap, payloadId: d.v.payloadId, categoryId: d.v.categoryId, order: d.v.order });
         const mine = recs.find((x) => x.id === rec.id);
-        if (!d.v) { note.textContent = "Saving video…"; await putVideo(mine, d.file); }
+        if (adding) { note.textContent = "Saving video…"; await putVideo(mine, d.file); }
         const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
-        for (const r of recs) if (d.v || r.id !== rec.id) tx.objectStore("meta").put(r);
+        for (const r of recs) if (!adding || r.id !== rec.id) tx.objectStore("meta").put(r);
         await done(tx);
-        if (!d.v) localStorage.setItem("kioskLastUpload", JSON.stringify({ pid: payloadId, cid: categoryId }));
+        if (adding && !d.v) localStorage.setItem("kioskLastUpload", JSON.stringify({ pid: payloadId, cid: categoryId }));
       }
       videos = await allMeta();
       closeEntry();
@@ -1145,10 +1165,12 @@
     const vs = videos.filter((v) => secOfVideo(v) === sec.id).sort(byPlace);
     const blobs = [], list = [];
     for (const v of vs) {
+      const { thumbFixed, ...meta } = v;      // thumbFixed is this device's own note; the other device checks again
+      // A picture-only object has no file: its details (and picture) come across on their own.
+      if (!hasVideo(v)) { list.push({ ...meta, size: 0, payloadName: (payload(v.payloadId) || {}).name || "" }); continue; }
       const b = await getBlob(v.id);
       if (!b) continue;                       // a video whose file is missing can't be carried over
       blobs.push(b);
-      const { thumbFixed, ...meta } = v;      // thumbFixed is this device's own note; the other device checks again
       list.push({ ...meta, size: b.size, payloadName: (payload(v.payloadId) || {}).name || "" });
     }
     return { category: { id: sec.id, name: sec.name, order: i + 1, custom: !!sec.custom, restricted: !!restrictedSecs()[sec.id],
@@ -1298,7 +1320,12 @@
       const rec = { ...meta, payloadId: pid, categoryId, order, size, imported: Date.now() };
       // Already on this device (the same video, same size): its details are updated, the file is not stored again.
       const blob = have && (await getBlob(meta.id));
-      if (blob && blob.size === size) {
+      if (meta.noVideo) {
+        // A picture-only object: just its details. A video this device already has for it is kept.
+        const d = await db(); const tx = d.transaction("meta", "readwrite");
+        tx.objectStore("meta").put(have && hasVideo(have) ? { ...rec, ...have } : have ? { ...have, ...rec, payloadId: have.payloadId, categoryId: have.categoryId, order: have.order } : rec);
+        await done(tx); if (have) same++; else ok++;
+      } else if (blob && blob.size === size) {
         const d = await db(); const tx = d.transaction("meta", "readwrite"); tx.objectStore("meta").put({ ...have, ...rec, payloadId: have.payloadId, categoryId: have.categoryId, order: have.order }); await done(tx);
         same++;
       } else {
@@ -1452,6 +1479,7 @@
   async function repairThumbs() {
     let changed = false;
     for (const v of videos.slice()) {
+      if (!hasVideo(v)) continue;             // a picture-only object has no video to read
       const noLen = !(Number.isFinite(v.duration) && v.duration > 0);
       const thumbCheck = !v.customThumb && !v.thumbFixed;
       if (!noLen && !thumbCheck) continue;
