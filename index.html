@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Capabilities</title>
+<title>Capabilities Reel</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Capabilities">
+<meta name="apple-mobile-web-app-title" content="CapReel">
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -312,6 +312,10 @@
   #entryDlg .e-vishint { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.35; }
   #entryDlg .e-vishint[hidden], #entryDlg .e-field[hidden] { display: none; }
   dialog h3:focus { outline: none; }
+  /* A stored video's Change video and Delete sit together at the right of the Order row. */
+  #entryDlg .e-acts { display: flex; gap: 12px; margin: 0 0 4px auto; flex-wrap: wrap; justify-content: flex-end; }
+  #entryDlg .e-change { background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
+  #entryDlg .e-acts .s-del { margin: 0; }
   #entryDlg .s-del { margin: 0 0 4px auto; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
   /* Settings: the categories, one row each: name, then four checkbox columns (Restricted, Under Development, Hide, Delete),
      each with its title right above it. */
@@ -375,6 +379,8 @@
   .bk-what-h { font-weight: 700; font-size: 15px; color: var(--text); margin-bottom: 2px; }
   .bk-row.bk-one .bk-name { font-weight: 700; }
   .bk-sub { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+  .bk-parts > summary { cursor: pointer; padding: 4px 0; }
+  .bk-parts[open] > summary { margin-bottom: 4px; }
   .bk-check-h { color: var(--text); font-weight: 700; font-size: 15px; margin-bottom: 4px; }
   .bk-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .bk-check li { display: grid; grid-template-columns: 22px minmax(0, 1fr); color: var(--text); font-size: 15px; }
@@ -558,7 +564,7 @@
   <header>
     <div class="brand">
       <img class="logo" src="images/mv-logo.png" alt="MV logo">
-      <h1 id="title">Capabilities</h1>
+      <h1 id="title">Capabilities Reel</h1>
     </div>
     <div class="admin">
       <button id="settingsBtn" class="icon" type="button" title="Settings" aria-label="Settings">
