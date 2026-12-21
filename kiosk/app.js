@@ -756,6 +756,8 @@
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }
       : { v: null, file: null, title: "", description: "", section, order, show: true, del: false,
           thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: anyCat ? null : homeNumber(pid, slot), anyCat };
+    // Where a stored video is now, so Category and Order can tell a move to another category from a change in place.
+    if (v) { entry.fromSection = section; entry.fromOrder = order; }
     renderEntry();
     showDlg($("#entryDlg"));
   }
@@ -784,8 +786,13 @@
       d.show = place.value !== HIDDEN_CAT; showHidden();
       if (!d.show) return;
       d.section = place.value; order.max = secCount(d.section) + 1;
-      // A new video goes to the chosen category's first empty tile, or after its last video.
-      if (!d.v) { d.order = nextFree(d.section); order.value = d.order; }
+      // A new video goes to the chosen category's first empty tile, or after its last video. So does a stored video
+      // moved to another category (or brought back from Hidden): it never lands on a tile that already has a video,
+      // so nothing there is moved out.
+      // Picking its own category again puts its old Order back.
+      if (!d.v || d.v.hidden || d.section !== d.fromSection) d.order = nextFree(d.section);
+      else d.order = d.fromOrder;
+      order.value = d.order;
     });
     const desc = el("input", { type: "text", maxlength: "160", placeholder: "Short description (optional)" });
     desc.value = d.description; desc.addEventListener("input", () => { d.description = desc.value; });
@@ -906,23 +913,29 @@
     // A video coming back from Hidden has no tile of its own yet, so it can't swap with the video on the one it picks.
     const back = d.v && d.v.hidden;
     const sameObj = d.v && !back && d.v.payloadId === tp.id;
+    // A video from another category can't swap either: the video on that tile would be sent off to the other
+    // category. Only two videos of the same category trade tiles.
+    const moving = d.v && !back && d.fromSection !== d.section;
     // Hidden videos hold no tile: only a shown video makes an object taken.
     const other = videos.filter((x) => x.payloadId === tp.id && !x.hidden).sort(byPlace).find((x) => !d.v || x.id !== d.v.id);
     const name = homeSections().find((x) => x.id === d.section).name;
-    if (other && !sameObj && (!d.v || back)) return { error:
+    if (other && !sameObj && (!d.v || back || moving)) return { error:
       `Object ${n} in ${name} already has a video ("${other.title}"). Pick another Order, or delete that video first.` };
     return { payloadId: tp.id, categoryId: sameObj ? d.v.categoryId : tp.categories[0].id, pos: 1, swap: other && !sameObj && !back ? other : null };
   }
   // Put one record at a place and position; the other videos there are renumbered 1, 2, 3...
-  function placeRecord(rec, place, pos, leaving) {
+  // swapIn: the video that takes rec's old tile in the place it is leaving, at rec's old position there.
+  function placeRecord(rec, place, pos, leaving, swapIn) {
     const sibs = videos.filter((x) => x.id !== rec.id && placeKey(x) === place).sort(byPlace);
     pos = Number.isFinite(pos) ? Math.min(Math.max(pos, 1), sibs.length + 1) : sibs.length + 1;
     sibs.splice(pos - 1, 0, rec);
     const out = sibs.map((x, i) => (x.order === i + 1 && x !== rec ? null : { ...x, order: i + 1 })).filter(Boolean);
     // The videos left behind in the old category close the gap.
-    if (leaving && leaving !== place)
-      videos.filter((x) => x.id !== rec.id && placeKey(x) === leaving).sort(byPlace)
-        .forEach((x, i) => { if (x.order !== i + 1) out.push({ ...x, order: i + 1 }); });
+    if (leaving && leaving !== place) {
+      const left = videos.filter((x) => x.id !== rec.id && placeKey(x) === leaving).sort(byPlace);
+      if (swapIn) left.splice(Math.min(Math.max((swapIn.order || 1) - 1, 0), left.length), 0, swapIn);
+      left.forEach((x, i) => { if (x === swapIn || x.order !== i + 1) out.push({ ...x, order: i + 1 }); });
+    }
     return out;
   }
   async function saveEntry() {
@@ -947,9 +960,10 @@
                       thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
         const text = d.description.trim();
         if (text) rec.description = text; else delete rec.description;
-        const recs = placeRecord(rec, place, pos, d.v && placeKey(d.v));
-        // Moving a video onto an object that already has one: that video takes this one's old object.
-        if (swap) recs.push({ ...swap, payloadId: d.v.payloadId, categoryId: d.v.categoryId, order: d.v.order });
+        // Moving a video onto an object that already has one (in the same category): that video takes this one's old object.
+        const swapIn = swap ? { ...swap, payloadId: d.v.payloadId, categoryId: d.v.categoryId, order: d.v.order } : null;
+        const recs = placeRecord(rec, place, pos, d.v && placeKey(d.v), swapIn);
+        if (swapIn && !recs.some((x) => x.id === swapIn.id)) recs.push(swapIn);
         const mine = recs.find((x) => x.id === rec.id);
         if (adding) { note.textContent = "Saving video…"; await putVideo(mine, d.file); }
         const dbh = await db(); const tx = dbh.transaction("meta", "readwrite");
