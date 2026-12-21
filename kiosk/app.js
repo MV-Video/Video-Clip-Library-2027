@@ -41,6 +41,9 @@
     if (/Android/.test(ua)) return /Mobile/.test(ua) ? "phone" : "tablet";
     return "device";
   })();
+  // The app version shown at the top of Settings, so everyone can tell which one they are using. Bump it by hand for
+  // a release people should notice; it is separate from the service worker's VERSION (kiosk-vNN), which changes every deploy.
+  const APP_VERSION = "1.0";
   const IDLE_MS = 120000;          // return to Home after 2 minutes with no touches
 
   const $ = (s) => document.querySelector(s);
@@ -1012,6 +1015,7 @@
         restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, del: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
     $("#settingsDevice").textContent = DEVICE;
+    $("#appVersion").textContent = `ver ${APP_VERSION}`;
     exportBuild = null;
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
