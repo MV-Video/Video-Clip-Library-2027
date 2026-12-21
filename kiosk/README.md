@@ -1,4 +1,4 @@
-# Demo Video Kiosk (prototype)
+# Capabilities Reel (CapReel)
 
 A free, offline-capable video kiosk for iPad (A16, 128 GB). Plain static files, no build step, no extra software.
 
@@ -45,7 +45,8 @@ The gear button, to the right of **Lock**, opens Settings. It lists every video 
 - set its **order** number within its category (1 plays/shows first; a tie goes to the one you just renumbered),
 - pick **\* HIDDEN \*** (the last choice) as its Category to take it off the kiosk. A hidden video does not appear or play on any screen visitors see and Hidden is not in the bottom bar, but the video is kept and listed under **Hidden videos** in Settings; tap **Open** there and pick a category,
 - **Change** its thumbnail to a picture from the Photo Library (or Files). The picture is trimmed to fit the 16:9 tile. **First frame** puts back the video's own thumbnail, which is its first frame,
-- **Delete** it from the iPad. The row is marked and the video is removed when you tap Save (after a confirm); tap Undo to keep it.
+- **Change video**: pick another file to replace this one, keeping its title, category, order and description. The new file is used when you tap **Save**.
+- **Delete** it from CapReel. It asks only "Are you sure you want to delete this video?"; **Yes** removes it from CapReel on this device right away. CapReel keeps its own copy of each video it adds; Delete clears that copy. The original file in Photos or Files, other devices and backup files are not touched.
 
 Each category row in Settings has its name box and four checkboxes, each with its title right above its column: **Restricted**, **Under Development**, **Hide** and **Delete**:
 
@@ -106,7 +107,7 @@ Keep the iPad on its charger while it is on display.
 
 - Every category shows three places: its videos first, then dashed "empty slots" (Video 1, Video 2, Video 3) until there are three. Each card is one video: a video card plays it, and an empty slot never plays. While unlocked, tapping an empty slot opens a new entry for that one video; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
 - Airframe (`inline: true` in `config.js`) shows its three places right on Home, with no card to tap first.
-- **Video entry**: every video has the same fields: Title, Category, Description, Order, Thumbnail and (for a stored video) Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
+- **Video entry**: every video has the same fields: Title, Category, Description, Order, Thumbnail and (for a stored video) Change video and Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
 - Every screen below Home has a **‹ Back** button at the top left, and the player has **‹ Back** at the top left too.
 - Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
 

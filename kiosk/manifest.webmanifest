@@ -1,6 +1,6 @@
 {
-  "name": "Capabilities",
-  "short_name": "Capabilities",
+  "name": "Capabilities Reel",
+  "short_name": "CapReel",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

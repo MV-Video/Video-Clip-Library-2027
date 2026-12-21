@@ -3,7 +3,7 @@
 // Every object on Home is numbered 1, 2, 3... in order and shows a plain gray picture (square-in-a-circle icon, with a +
 // while it can take a video) until a video is uploaded; then it shows that video's thumbnail.
 window.KIOSK_CONFIG = {
-  title: "Capabilities",
+  title: "Capabilities Reel",
   // Sections of the Home screen, in order. The bottom menu shows Home plus one button per section,
   // and each button slides the Home row to that section. Give each payload a "section" id below.
   // Every object on Home is one video: tapping it plays that video, or (unlocked, when empty) opens a new video entry.

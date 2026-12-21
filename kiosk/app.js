@@ -706,7 +706,7 @@
   // "Are you sure?" with Yes and No. Resolves true for Yes; No, Escape or a tap outside the buttons is No.
   function ask(title, text) {
     const dlg = $("#askDlg");
-    $("#askTitle").textContent = title; $("#askText").textContent = text;
+    $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askText").hidden = !text;
     return new Promise((resolve) => {
       const finish = (yes) => { dlg.removeEventListener("close", onClose); if (dlg.open) dlg.close(); resolve(yes); };
       const onClose = () => finish(false);
@@ -803,7 +803,9 @@
     const fileBtn = el("button", { type: "button", class: "e-big primary" },
       icon(`<rect x="2.5" y="5" width="14" height="14" rx="2.5"/><path d="M16.5 10l5-3v10l-5-3M9.5 9v6M6.5 12h6"/>`), "Add video");
     const showFile = () => {
-      if (!needsFile) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
+      // A stored video being swapped for another one (Change video) shows the new file until Save.
+      if (!needsFile && d.file) fileInfo.textContent = `New video: ${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}. Tap Save to use it.`;
+      else if (!needsFile) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
       else fileInfo.textContent = d.file ? `${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}`
         : d.v ? "No video yet: only a picture is saved." : "No video chosen yet. You can save with only a picture.";
     };
@@ -816,7 +818,7 @@
       if (!d.customThumb) { d.thumb = thumb; d.firstFrame = !!thumb; }
       if (!d.title.trim()) { d.title = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "); title.value = d.title; }
       fileBtn.lastChild.textContent = "Choose a different video";
-      showFile(); showPic();
+      showFile(); showPic(); syncChange();
     });
     // Thumbnail: the video's first frame is used automatically. Change thumbnail picks a picture instead;
     // Use first frame goes back to the video's own.
@@ -864,24 +866,28 @@
       d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
     };
     showFile(); showPic();
+    // A stored video has Change video (pick another file to put in its place, kept on Save) and Delete.
+    // Delete asks one question, "Are you sure you want to delete this video?"; Yes removes it from this device's storage
+    // right away and closes the entry. Other devices, backup files and the original file in Photos or Files are not touched.
+    const change = el("button", { type: "button", class: "e-change" }, "Change video");
+    const syncChange = () => { change.textContent = d.file ? "Choose a different video" : "Change video"; };
+    change.addEventListener("click", () => fileInp.click());
     const del = el("button", { type: "button", class: "s-del" }, "Delete");
-    const gone = el("div", { class: "e-gone" }, `This video is deleted from this ${DEVICE} when you tap Save.`);
-    const sync = () => {
-      del.textContent = d.del ? "Undo delete" : "Delete";
-      gone.hidden = !d.del;
-      for (const f of [title, place, desc, order, changePic, fileBtn]) f.disabled = d.del;
-      if (d.del) closeMenu();
-    };
-    del.addEventListener("click", () => { d.del = !d.del; sync(); });
+    del.addEventListener("click", async () => {
+      if (!(await ask("Are you sure you want to delete this video?", ""))) return;
+      del.disabled = true;
+      try { await deleteVideo(d.v.id); videos = await allMeta(); closeEntry(); }
+      catch (err) { note.textContent = `Could not delete: ${err && err.message ? err.message : err}`; del.disabled = false; }
+    });
     body.replaceChildren(
       el("div", { class: "e-top" },
         el("div", { class: "e-pic" }, pic, cap, picFile, camFile),
         el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, needsFile ? fileBtn : null, fileInp,
           el("div", { class: "e-menu-wrap" }, changePic, menu))),
       field("Title", title), field("Category", place), field("Description", desc),
-      el("div", { class: "e-row" }, orderField, d.v ? del : null),
-      visHint, gone, note);
-    showHidden(); sync();
+      el("div", { class: "e-row" }, orderField, d.v ? el("div", { class: "e-acts" }, hasVideo(d.v) ? change : null, del) : null),
+      visHint, note);
+    showHidden(); syncChange();
   }
   // Which payload and category a saved entry goes to, from the Category (section) and Order chosen.
   function entryTarget(d) {
@@ -925,17 +931,15 @@
     if (!d.v && !d.file && !d.thumb) { note.textContent = "Choose a video file or a thumbnail picture first."; return; }
     btns.forEach((b) => { b.disabled = true; });
     try {
-      if (d.v && d.del) {
-        if (!confirm(`Delete "${d.v.title}" from this ${DEVICE}? This cannot be undone.`)) return;
-        await deleteVideo(d.v.id);
-      } else {
+      {
         const target = entryTarget(d);
         if (target.error) { note.textContent = target.error; return; }
         const { payloadId, categoryId, pos, swap } = target;
         const place = `${payloadId}|${categoryId}`;
         const base = { ...(d.v || { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())), added: Date.now() }) };
         // A video file chosen now: a new object, or a picture-only object getting its video.
-        const adding = !!d.file && (!d.v || !hasVideo(d.v));
+        // Or Change video: a stored video's file swapped for the one chosen now, under the same id, title and place.
+        const adding = !!d.file;
         if (adding) { Object.assign(base, { type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration }); delete base.noVideo; }
         else if (!d.v) Object.assign(base, { size: 0, duration: 0, noVideo: true });
         const fallback = d.v ? d.v.title : d.file ? d.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") : "Untitled";
@@ -1010,7 +1014,7 @@
             "Tiles in an Under Development Category show a green circle and square in place of their pictures and are titled Under Development; their videos still play.",
             "Every Category is shown by default. Tick Hide to leave a Category off the Home Screen and the bottom bar; its videos are kept as they are, and untick it to bring the Category back.",
             "Tick Delete to remove a Category when you tap Save. Its videos are not deleted: they are set to Hidden and listed under Hidden videos below, where Open lets you move each one to another Category.",
-            "Keep each video to 30 seconds or less, and the library to about 20 videos. These are guidelines; the kiosk doesn't check them."].map((t) => el("li", {}, t))));
+            "Keep each video to 30 seconds or less, and the library to about 20 videos. These are guidelines; CapReel doesn't check them."].map((t) => el("li", {}, t))));
     // A title over each column of checkboxes: Restricted (red), Under Development (green), Hide (blue), Delete (red outline).
     const list = el("div", { class: "cat-list" },
       el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),
@@ -1069,7 +1073,7 @@
       const groups = {};
       for (const d of draft.videos) if (!d.del) (groups[d.place] ||= []).push(d);
       const removed = draft.videos.filter((d) => d.del);
-      if (removed.length && !confirm(`Delete ${removed.length === 1 ? `"${removed[0].v.title}"` : `${removed.length} videos`} from this ${DEVICE}? This cannot be undone.`)) return;
+      if (removed.length && !(await ask(removed.length === 1 ? "Are you sure you want to delete this video?" : `Are you sure you want to delete these ${removed.length} videos?`, ""))) return;
       const out = [];
       for (const list of Object.values(groups)) {
         list.map((d, i) => ({ d, i, n: Number.isFinite(d.order) ? d.order : Infinity, moved: d.order !== d.startOrder || placeKey(d.v) !== d.place }))
@@ -1246,7 +1250,7 @@
     let data;
     try { data = JSON.parse(await file.text()); } catch { data = null; }
     if (data && data.kind === BK_SETTINGS) return { kind: "settings", data };
-    throw new Error("it is not a kiosk backup file");
+    throw new Error("it is not a CapReel backup file");
   }
 
   // Custom categories after an import: the file's custom categories (in its order) first, then any this device has
