@@ -195,9 +195,11 @@
   function render() {
     const view = $("#view"); view.replaceChildren();
     const p = payload(state.payloadId), c = category(p, state.categoryId);
-    if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
+    const fr = !p && firstRun();
+    if (fr) renderFirstRun(view);
+    else if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
     // Home and a category's clips are one sideways row: those screens never move up or down.
-    view.classList.toggle("sideways", !p || !!c || !!p.direct);
+    view.classList.toggle("sideways", !fr && (!p || !!c || !!p.direct));
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
@@ -212,6 +214,25 @@
   }
   // The sections visitors see: every section except hidden ones.
   const shownSections = () => homeSections().filter((sec) => !sec.hidden);
+
+  // First run: a device with no videos and nothing set up yet opens on one Load CapReel Config button, so a new
+  // user never has to find it in Settings. Start empty (or any import) leaves it for good.
+  const FIRST_RUN_KEY = "kioskFirstRunDone";
+  const firstRun = () => !videos.length && !localStorage.getItem(FIRST_RUN_KEY)
+    && ![CUSTOM_KEY, HIDDEN_KEY, DELETED_KEY, RESTR_KEY, DEV_KEY, SEC_KEY, NAMES_KEY, DESC_KEY].some((k) => localStorage.getItem(k));
+  function renderFirstRun(view) {
+    const note = el("div", { class: "bk-note fr-note", role: "status" });
+    const load = el("button", { type: "button", class: "bk-btn bk-setup fr-load" }, `Load ${CONFIG}`);
+    const pick = configPicker(note, (b) => { load.disabled = b; });
+    load.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(note); });
+    const skip = el("button", { type: "button", class: "fr-skip" }, "Start empty instead");
+    skip.addEventListener("click", () => { localStorage.setItem(FIRST_RUN_KEY, "1"); render(); });
+    view.append(el("div", { class: "first-run" },
+      el("h2", {}, `Welcome to ${CFG.title}`),
+      el("p", {}, `Got a ${CONFIG} file? AirDrop it to this ${DEVICE} and tap Accept, then tap Load and pick it. ` +
+        "Titles, videos, pictures, categories and their order all come across in one go."),
+      load, pick, note, skip));
+  }
 
   // Home is one row of payload squares that runs off the right edge and scrolls sideways.
   // Each section (SAR, Medical...) is a group in that row, with its name above its squares.
@@ -1143,6 +1164,8 @@
   //
   // Category file layout (.mvkiosk): the text "MVKIOSK-CATEGORY 1\n", the header's length in bytes as 12 digits and
   // "\n", the header (UTF-8 JSON), then each video's bytes one after another, in the order the header lists them.
+  // What people call the one file that carries this kiosk's set-up to another iPhone or iPad.
+  const CONFIG = "CapReel Config";
   const BK_MAGIC = "MVKIOSK-CATEGORY 1\n", BK_SETTINGS = "mv-kiosk-settings", BK_ALL = "mv-kiosk-all";
   const enc = new TextEncoder();
   const stamp = () => new Date().toISOString().slice(0, 10);
@@ -1184,7 +1207,7 @@
   function categoryBackup(part) {
     const { category, videos: list, blobs } = part;
     const file = packFile({ kind: "mv-kiosk-category", version: 1, exported: new Date().toISOString(), from: DEVICE, category, videos: list },
-      blobs, `MV Kiosk - ${safeName(category.name)} - ${stamp()}.mvkiosk`);
+      blobs, `${CONFIG} - ${safeName(category.name)} - ${stamp()}.mvkiosk`);
     return { label: category.name, detail: nVideos(list.length), file };
   }
   // Settings and every category in one file.
@@ -1192,13 +1215,13 @@
     const n = parts.reduce((t, x) => t + x.videos.length, 0);
     const file = packFile({ kind: BK_ALL, version: 1, exported: new Date().toISOString(), from: DEVICE, settings: settingsBackup(),
       categories: parts.map((x) => ({ category: x.category, videos: x.videos })) }, parts.flatMap((x) => x.blobs),
-      `MV Kiosk - everything - ${stamp()}.mvkiosk`);
-    return { label: "Everything", detail: `settings and ${nVideos(n)}`, file };
+      `${CONFIG} - ${stamp()}.mvkiosk`);
+    return { label: CONFIG, detail: `everything: settings and ${nVideos(n)}`, file };
   }
   // The one Everything file, and the same backup as separate files (Settings plus one per category).
   async function buildBackup() {
     const files = [{ label: "Settings", detail: "names, order, Restricted, Under Development, Hidden",
-      file: new File([JSON.stringify(settingsBackup(), null, 1)], `MV Kiosk settings - ${stamp()}.json`, { type: "application/json" }) }];
+      file: new File([JSON.stringify(settingsBackup(), null, 1)], `${CONFIG} settings - ${stamp()}.json`, { type: "application/json" }) }];
     const secs = [...(CFG.sections || [])];
     // Videos whose payload has no known section are kept too, under "More".
     if (videos.some((v) => secOfVideo(v) === "more") && !secs.some((s) => s.id === "more")) secs.push({ id: "more", name: "More" });
@@ -1340,6 +1363,16 @@
 
   // Imports the chosen files and leaves a checklist of what came across (✓) and what is still to do (○ or ✗).
   async function importFiles(files, note) {
+    // On iPhone and iPad a Safari tab keeps its own storage, apart from the Home Screen app: a config loaded there
+    // would seem to vanish. So it is only loaded in the app opened from its Home Screen icon.
+    if (!inHomeScreenApp()) { showHomeScreenFirst(note); return; }
+    // Room for it: the videos are copied in, so the files need about their own size free.
+    const need = files.reduce((t, f) => t + f.size, 0), free = await freeSpace();
+    if (free != null && need > free) {
+      showChecklist(note, [{ s: "bad", text: `Not loaded: this needs about ${fmtBytes(need)} but only ${fmtBytes(free)} is free for this app. ` +
+        `Free up space (Settings > General > ${DEVICE} Storage), then try again. Nothing was changed.` }], "Not enough space");
+      return;
+    }
     const items = [];
     const okItem = (text) => items.push({ s: "ok", text }), badItem = (text) => items.push({ s: "bad", text });
     let changed = false, settings = null;
@@ -1376,15 +1409,46 @@
     if (changed && !items.some((x) => x.s !== "ok")) okItem(`Done: this ${DEVICE} is set up. Close Settings to see Home.`);
     showChecklist(note, items);
     if (changed) {
+      localStorage.setItem(FIRST_RUN_KEY, "1");
       sessionStorage.setItem("kioskImportList", JSON.stringify(items));
       draft = null;
       setTimeout(() => location.reload(), 1200);
     }
   }
+  // iPhone and iPad: true only in the app opened from its Home Screen icon. Other devices have no separate app.
+  function inHomeScreenApp() {
+    if (DEVICE !== "iPhone" && DEVICE !== "iPad") return true;
+    return navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  }
+  function showHomeScreenFirst(note) {
+    showChecklist(note, [
+      { s: "bad", text: `Not loaded: this is a Safari tab. A Safari tab keeps its own storage, so a ${CONFIG} loaded here would not show up in the ${CFG.title} app.` },
+      { s: "todo", text: "In Safari, tap Share (or \u22ef), then Add to Home Screen." },
+      { s: "todo", text: `Open ${CFG.title} from its new Home Screen icon and tap Load ${CONFIG} there.` }], `Open ${CFG.title} from the Home Screen first`);
+  }
+  // Bytes this app can still store, or null when the browser can't say.
+  async function freeSpace() {
+    try {
+      if (!(navigator.storage && navigator.storage.estimate)) return null;
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      return quota ? Math.max(0, quota - usage) : null;
+    } catch { return null; }
+  }
+  // A file picker for a CapReel Config (or its separate parts); chosen files go to importFiles.
+  function configPicker(note, busy) {
+    const pick = el("input", { type: "file", multiple: "", hidden: "" });
+    pick.addEventListener("change", async () => {
+      const files = [...pick.files]; pick.value = ""; if (!files.length) return;
+      busy(true);
+      try { await importFiles(files, note); } finally { busy(false); }
+    });
+    return pick;
+  }
+
   // The after-import checklist, shown under the Backup buttons.
-  function showChecklist(note, items) {
+  function showChecklist(note, items, heading) {
     const mark = { ok: "\u2713", todo: "\u25cb", bad: "\u2717" };
-    note.replaceChildren(el("div", { class: "bk-check-h" }, "New device checklist"),
+    note.replaceChildren(el("div", { class: "bk-check-h" }, heading || "New device checklist"),
       el("ul", { class: "bk-check" }, ...items.map((x) => el("li", { class: x.s }, el("span", { class: "mk", "aria-hidden": "true" }, mark[x.s]), x.text))));
   }
 
@@ -1393,9 +1457,9 @@
     const note = el("div", { class: "bk-note", id: "bkNote", role: "status" });
     const list = el("div", { class: "bk-list" });
     const verb = touch ? "Share" : "Download";
-    const exportBtn = el("button", { type: "button", class: "bk-btn" }, "Export backup");
+    const exportBtn = el("button", { type: "button", class: "bk-btn" }, `Export ${CONFIG}`);
     exportBtn.addEventListener("click", async () => {
-      exportBtn.disabled = true; note.textContent = "Preparing backup files…"; list.replaceChildren();
+      exportBtn.disabled = true; note.textContent = `Preparing the ${CONFIG}…`; list.replaceChildren();
       try {
         const { all: one, files } = await buildBackup();
         const all = files.map((x) => x.file);
@@ -1403,42 +1467,39 @@
         const row = (x, cls) => el("div", { class: "bk-row" + (cls ? ` ${cls}` : "") },
           el("span", { class: "bk-name" }, x.label), el("span", { class: "bk-info" }, `${x.detail} · ${fmtBytes(x.file.size)}`),
           el("button", { type: "button", class: "bk-send", onclick: () => sendFiles([x.file], note) }, verb));
+        // The separate files stay out of the way, behind one line, for a library too big to send as one file.
         list.append(row(one, "bk-one"),
-          el("div", { class: "bk-sub" }, "Or separate files, for a big library or to resend one category:"),
-          ...files.map((x) => row(x)),
-          el("button", { type: "button", class: "bk-btn bk-all", onclick: () => sendFiles(all, note) }, `${verb} all ${all.length} files (${fmtBytes(total)})`));
+          el("details", { class: "bk-parts" }, el("summary", { class: "bk-sub" }, "Big library? Send it in parts instead"),
+            ...files.map((x) => row(x)),
+            el("button", { type: "button", class: "bk-btn bk-all", onclick: () => sendFiles(all, note) }, `${verb} all ${all.length} files (${fmtBytes(total)})`)));
         note.textContent = touch
-          ? "Tap Share beside Everything and pick AirDrop (or Save to Files). On the new device, tap Set up a new device and pick that one file."
-          : "Click Download beside Everything. On the new device, tap Set up a new device and pick that one file.";
-      } catch (e) { note.textContent = `Could not make the backup: ${e && e.message ? e.message : e}`; }
+          ? `Tap Share beside ${CONFIG} and pick AirDrop (or Save to Files). On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Load ${CONFIG} and pick that one file.`
+          : `Click Download beside ${CONFIG}. On the new device, open ${CFG.title}, tap Load ${CONFIG} and pick that one file.`;
+      } catch (e) { note.textContent = `Could not make the ${CONFIG}: ${e && e.message ? e.message : e}`; }
       finally { exportBtn.disabled = false; }
     });
-    const pick = el("input", { type: "file", multiple: "", hidden: "" });
-    // Set up a new device: pick the Everything file (or the Settings file and category files) and it's all imported.
-    const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, "Set up a new device");
-    importBtn.addEventListener("click", () => pick.click());
-    pick.addEventListener("change", async () => {
-      const files = [...pick.files]; pick.value = ""; if (!files.length) return;
-      importBtn.disabled = exportBtn.disabled = true;
-      try { await importFiles(files, note); } finally { importBtn.disabled = exportBtn.disabled = false; }
-    });
+    // Load: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
+    const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, `Load ${CONFIG}`);
+    const pick = configPicker(note, (b) => { importBtn.disabled = exportBtn.disabled = b; });
+    importBtn.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(note); });
     // Kept at the very bottom of Settings, below a dividing line. Under the buttons, what each one does, step by step,
     // so nobody taps one without knowing what will happen.
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
-    return [el("hr", { class: "s-divider" }), el("h4", {}, "Backup and new device setup"),
+    return [el("hr", { class: "s-divider" }), el("h4", {}, `${CONFIG}: copy this set-up to another iPhone or iPad`),
       el("div", { class: "bk-actions" }, importBtn, exportBtn, pick),
-      steps("Set up a new device", [
-        `Use it on the new ${DEVICE}, after opening the kiosk link there.`,
-        "Opens Choose File. Pick the Everything file (AirDropped files are in Files > Downloads). You can also pick the Settings file and category files together.",
+      steps(`Load ${CONFIG}`, [
+        `Use it on the new ${DEVICE}, in ${CFG.title} opened from its Home Screen icon (not a Safari tab).`,
+        `Opens Choose File. Pick the ${CONFIG} file from any folder (AirDropped files are in Files > Downloads). You can also pick the Settings file and category files together.`,
+        "Checks first that there is room for it, and loads nothing if there isn't.",
         "Adds the categories, names, Restricted, Under Development and Hidden settings, then each category's videos with their titles, descriptions, order and thumbnails.",
         `Videos already on this ${DEVICE} are not stored twice, and nothing on it is deleted.`,
         "Saves right away (Save and Cancel below don't undo it), then shows a checklist of what came across and anything still to import."]),
-      steps("Export backup", [
+      steps(`Export ${CONFIG}`, [
         `Changes nothing on this ${DEVICE}. It only makes copies.`,
-        "Lists one Everything file (settings and all videos) to send to the new device, with separate Settings and category files below it.",
+        `Makes one ${CONFIG} file (settings and all videos) to send to the new device. For a big library, it can be sent in parts instead.`,
         touch ? "Tap Share beside a file and pick AirDrop or Save to Files." : "Click Download beside a file to save it.",
-        "Videos are copied unchanged, so the file is about the size of the videos themselves."]),
+        "Videos are copied unchanged, so the file is about the size of the videos themselves. Delete it from Files once it is loaded."]),
       list, note];
   }
   function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
