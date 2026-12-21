@@ -1012,6 +1012,7 @@
         restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, del: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
     $("#settingsDevice").textContent = DEVICE;
+    exportBuild = null;
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
     showDlg($("#settingsDlg"));
@@ -1239,7 +1240,12 @@
   async function sendFiles(files, note) {
     if (canShareFiles(files)) {
       try { await navigator.share({ files }); note.textContent = `Shared ${files.length === 1 ? files[0].name : `${files.length} files`}.`; }
-      catch (e) { note.textContent = e && e.name === "AbortError" ? "" : `Could not share: ${e && e.message ? e.message : e}`; }
+      catch (e) {
+        // NotAllowedError: the share sheet must open straight from a tap, and this one came too late (the file took a
+        // while to prepare). It is ready now, so the next tap opens it at once.
+        note.textContent = e && e.name === "AbortError" ? "" : e && e.name === "NotAllowedError" ? `Ready. Tap Export ${CONFIG} again to share it.`
+          : `Could not share: ${e && e.message ? e.message : e}`;
+      }
       return;
     }
     for (const [i, f] of files.entries()) { if (i) await new Promise((r) => setTimeout(r, 400)); download(f); }
@@ -1448,31 +1454,42 @@
       el("ul", { class: "bk-check" }, ...items.map((x) => el("li", { class: x.s }, el("span", { class: "mk", "aria-hidden": "true" }, mark[x.s]), x.text))));
   }
 
+  let exportBuild = null;     // the CapReel Config being prepared for Export; cleared each time Settings opens
   // The Backup part of Settings.
   function backupSection() {
     const note = el("div", { class: "bk-note", id: "bkNote", role: "status" });
     const list = el("div", { class: "bk-list" });
     const verb = touch ? "Share" : "Download";
     const exportBtn = el("button", { type: "button", class: "bk-btn" }, `Export ${CONFIG}`);
-    exportBtn.addEventListener("click", async () => {
-      exportBtn.disabled = true; note.textContent = `Preparing the ${CONFIG}…`; list.replaceChildren();
-      try {
-        const { all: one, files } = await buildBackup();
-        const all = files.map((x) => x.file);
-        const total = all.reduce((t, f) => t + f.size, 0);
-        const row = (x, cls) => el("div", { class: "bk-row" + (cls ? ` ${cls}` : "") },
-          el("span", { class: "bk-name" }, x.label), el("span", { class: "bk-info" }, `${x.detail} · ${fmtBytes(x.file.size)}`),
-          el("button", { type: "button", class: "bk-send", onclick: () => sendFiles([x.file], note) }, verb));
-        // The separate files stay out of the way, behind one line, for a library too big to send as one file.
-        list.append(row(one, "bk-one"),
-          el("details", { class: "bk-parts" }, el("summary", { class: "bk-sub" }, "Big library? Send it in parts instead"),
-            ...files.map((x) => row(x)),
-            el("button", { type: "button", class: "bk-btn bk-all", onclick: () => sendFiles(all, note) }, `${verb} all ${all.length} files (${fmtBytes(total)})`)));
-        note.textContent = touch
-          ? `Tap Share beside ${CONFIG} and pick AirDrop (or Save to Files). On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Load ${CONFIG} and pick that one file.`
-          : `Click Download beside ${CONFIG}. On the new device, open ${CFG.title}, tap Load ${CONFIG} and pick that one file.`;
-      } catch (e) { note.textContent = `Could not make the ${CONFIG}: ${e && e.message ? e.message : e}`; }
-      finally { exportBtn.disabled = false; }
+    // Export goes straight to the share sheet (AirDrop, Save to Files) or, on a computer, a download. iPhone and iPad
+    // only open the share sheet straight from a tap, so the file is prepared as soon as Settings opens; by the time
+    // Export is tapped it is ready and shared at once. The summary line below says what it holds.
+    // Made once each time Settings opens (not again when Settings redraws), so it matches what is stored now.
+    let ready = null;
+    exportBuild ||= buildBackup();
+    const building = exportBuild.then((r) => (ready = r));
+    building.catch(() => { exportBuild = null; });
+    function showList({ all: one, files }) {
+      const all = files.map((x) => x.file);
+      const total = all.reduce((t, f) => t + f.size, 0);
+      const row = (x, cls, send) => el("div", { class: "bk-row" + (cls ? ` ${cls}` : "") },
+        el("span", { class: "bk-name" }, x.label), el("span", { class: "bk-info" }, `${x.detail} · ${fmtBytes(x.file.size)}`),
+        send ? el("button", { type: "button", class: "bk-send", onclick: () => sendFiles([x.file], note) }, verb) : null);
+      // The separate files stay out of the way, behind one line, for a library too big to send as one file.
+      list.replaceChildren(row(one, "bk-one", false),
+        el("details", { class: "bk-parts" }, el("summary", { class: "bk-sub" }, "Big library? Send it in parts instead"),
+          ...files.map((x) => row(x, "", true)),
+          el("button", { type: "button", class: "bk-btn bk-all", onclick: () => sendFiles(all, note) }, `${verb} all ${all.length} files (${fmtBytes(total)})`)));
+    }
+    const after = () => touch
+      ? `On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Load ${CONFIG} and pick that one file.`
+      : `On the new device, open ${CFG.title}, tap Load ${CONFIG} and pick that one file.`;
+    exportBtn.addEventListener("click", () => {
+      if (ready) { showList(ready); note.textContent = after(); sendFiles([ready.all.file], note); return; }
+      exportBtn.disabled = true; note.textContent = `Preparing the ${CONFIG}…`;
+      building.then((r) => { showList(r); note.textContent = after(); return sendFiles([r.all.file], note); })
+        .catch((e) => { note.textContent = `Could not make the ${CONFIG}: ${e && e.message ? e.message : e}`; })
+        .finally(() => { exportBtn.disabled = false; });
     });
     // Load: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
     const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, `Load ${CONFIG}`);
@@ -1493,8 +1510,7 @@
         "Saves right away (Save and Cancel below don't undo it), then shows a checklist of what came across and anything still to import."]),
       steps(`Export ${CONFIG}`, [
         `Changes nothing on this ${DEVICE}. It only makes copies.`,
-        `Makes one ${CONFIG} file (settings and all videos) to send to the new device. For a big library, it can be sent in parts instead.`,
-        touch ? "Tap Share beside a file and pick AirDrop or Save to Files." : "Click Download beside a file to save it.",
+        `Makes one ${CONFIG} file (settings and all videos) and ${touch ? "opens the share sheet: pick AirDrop or Save to Files" : "downloads it"}. A line below it then shows what it holds. For a big library, it can be sent in parts instead.`,
         "Videos are copied unchanged, so the file is about the size of the videos themselves. Delete it from Files once it is loaded."]),
       list, note];
   }
