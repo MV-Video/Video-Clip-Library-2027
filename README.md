@@ -65,8 +65,8 @@ At the very bottom of Settings, below a dividing line. Under the two buttons, a 
 
 To set up a new user:
 
-1. On your iPhone or iPad, open Settings and tap **Export CapReel Config**. The share sheet opens: pick AirDrop.
-2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads (any folder works).
+1. On your iPhone or iPad, open Settings and tap **Export CapReel Config**. The button stays blue while it works and the share sheet opens: pick AirDrop and the other device. A line under the buttons then says "AirDrop to another device."
+2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads.
 3. Open the kiosk link in Safari, tap **Share**, then **Add to Home Screen**, and open the kiosk from that icon.
 4. Open Settings (the gear), scroll to the bottom, tap **Load CapReel Config** and pick the file. Everything loads and the page reloads with a checklist.
 5. Delete the file from Files afterwards: it is about the size of all the videos.
