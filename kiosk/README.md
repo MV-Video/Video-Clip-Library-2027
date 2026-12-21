@@ -113,3 +113,7 @@ Keep the iPad on its charger while it is on display.
 
 - A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu. With one video, tapping it plays that video; with more, it opens one row of all its videos. Remove the flag to bring the menu back.
 - Edit `config.js` (names, categories), bump `VERSION` in `sw.js`, and re-upload the folder. Already-loaded videos stay on the iPad as long as payload and category `id`s are unchanged.
+
+## App version
+
+The top of Settings shows **ver 1.0** next to the title, so everyone can see which version they are using. Change `APP_VERSION` near the top of `app.js` to bump it. It is separate from `VERSION` in `sw.js` (kiosk-vNN), which changes on every deploy.
