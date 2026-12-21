@@ -1560,6 +1560,8 @@
 
   /* ---------- Start ---------- */
   async function start() {
+    // iPhone and iPad Safari only show a button's pressed look (:active) when the page listens for touches.
+    document.addEventListener("touchstart", () => {}, { passive: true });
     // iPads (which Safari reports as a Mac with a touch screen) get room for the window buttons at the top left.
     const ua = navigator.userAgent || "";
     if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) document.body.classList.add("ipad");
