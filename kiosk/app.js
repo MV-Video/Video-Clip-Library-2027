@@ -1461,7 +1461,7 @@
     const list = el("div", { class: "bk-list" });
     const verb = touch ? "Share" : "Download";
     const exportBtn = el("button", { type: "button", class: "bk-btn" }, `Export ${CONFIG}`);
-    // Export goes straight to the share sheet (AirDrop, Save to Files) or, on a computer, a download. iPhone and iPad
+    // Export goes straight to the share sheet (AirDrop) or, on a computer, a download. iPhone and iPad
     // only open the share sheet straight from a tap, so the file is prepared as soon as Settings opens; by the time
     // Export is tapped it is ready and shared at once. The summary line below says what it holds.
     // Made once each time Settings opens (not again when Settings redraws), so it matches what is stored now.
@@ -1484,12 +1484,23 @@
     const after = () => touch
       ? `On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Load ${CONFIG} and pick that one file.`
       : `On the new device, open ${CFG.title}, tap Load ${CONFIG} and pick that one file.`;
+    // While Export runs (preparing, then the share sheet open) the button stays solid blue; when it is done, one line
+    // under the buttons says what to do next.
+    const nextLine = el("div", { class: "bk-next", role: "status" });
+    const share = (r) => {
+      showList(r); note.textContent = after();
+      return sendFiles([r.all.file], note).then(() => {
+        if (touch && !/^(Ready|Could not)/.test(note.textContent)) nextLine.textContent = "AirDrop to another device.";
+      });
+    };
     exportBtn.addEventListener("click", () => {
-      if (ready) { showList(ready); note.textContent = after(); sendFiles([ready.all.file], note); return; }
-      exportBtn.disabled = true; note.textContent = `Preparing the ${CONFIG}…`;
-      building.then((r) => { showList(r); note.textContent = after(); return sendFiles([r.all.file], note); })
+      exportBtn.disabled = true; exportBtn.classList.add("bk-busy"); nextLine.textContent = "";
+      const done = () => { exportBtn.disabled = false; exportBtn.classList.remove("bk-busy"); };
+      if (ready) { share(ready).finally(done); return; }
+      note.textContent = `Preparing the ${CONFIG}…`;
+      building.then(share)
         .catch((e) => { note.textContent = `Could not make the ${CONFIG}: ${e && e.message ? e.message : e}`; })
-        .finally(() => { exportBtn.disabled = false; });
+        .finally(done);
     });
     // Load: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
     const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, `Load ${CONFIG}`);
@@ -1500,7 +1511,7 @@
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
     return [el("hr", { class: "s-divider" }), el("h4", {}, `${CONFIG}: copy this set-up to another iPhone or iPad`),
-      el("div", { class: "bk-actions" }, importBtn, exportBtn, pick),
+      el("div", { class: "bk-actions" }, importBtn, exportBtn, pick), nextLine,
       steps(`Load ${CONFIG}`, [
         `Use it on the new ${DEVICE}, in ${CFG.title} opened from its Home Screen icon (not a Safari tab).`,
         `Opens Choose File. Pick the ${CONFIG} file from any folder (AirDropped files are in Files > Downloads). You can also pick the Settings file and category files together.`,
@@ -1510,7 +1521,7 @@
         "Saves right away (Save and Cancel below don't undo it), then shows a checklist of what came across and anything still to import."]),
       steps(`Export ${CONFIG}`, [
         `Changes nothing on this ${DEVICE}. It only makes copies.`,
-        `Makes one ${CONFIG} file (settings and all videos) and ${touch ? "opens the share sheet: pick AirDrop or Save to Files" : "downloads it"}. A line below it then shows what it holds. For a big library, it can be sent in parts instead.`,
+        `Makes one ${CONFIG} file (settings and all videos) and ${touch ? "opens the share sheet: pick AirDrop and the other device" : "downloads it"}. A line below it then shows what it holds. For a big library, it can be sent in parts instead.`,
         "Videos are copied unchanged, so the file is about the size of the videos themselves. Delete it from Files once it is loaded."]),
       list, note];
   }

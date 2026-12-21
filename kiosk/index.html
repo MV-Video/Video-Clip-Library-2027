@@ -367,6 +367,9 @@
   .bk-btn, .bk-row .bk-send { background: var(--panel-2); border: 1.5px solid var(--muted); color: var(--text); border-radius: 12px; padding: 11px 18px; font-size: 16px; font-weight: 600; }
   .bk-btn:active, .bk-row .bk-send:active { background: var(--accent); border-color: var(--accent); color: #0b1220; }
   .bk-btn:disabled, .bk-row .bk-send:disabled { opacity: .5; }
+  .bk-btn.bk-busy, .bk-btn.bk-busy:disabled { background: var(--accent); border-color: var(--accent); color: #0b1220; opacity: 1; }
+  .bk-next { color: var(--text); font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+  .bk-next:empty { display: none; }
   .bk-list { display: flex; flex-direction: column; }
   .bk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
   .bk-row .bk-name { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
