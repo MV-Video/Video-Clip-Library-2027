@@ -195,11 +195,9 @@
   function render() {
     const view = $("#view"); view.replaceChildren();
     const p = payload(state.payloadId), c = category(p, state.categoryId);
-    const fr = !p && firstRun();
-    if (fr) renderFirstRun(view);
-    else if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
+    if (!p) renderHome(view); else if (!c) renderPayload(view, p); else renderCategory(view, p, c);
     // Home and a category's clips are one sideways row: those screens never move up or down.
-    view.classList.toggle("sideways", !fr && (!p || !!c || !!p.direct));
+    view.classList.toggle("sideways", !p || !!c || !!p.direct);
     renderCrumbs($("#crumbs"), p, c, null);
   }
 
@@ -214,25 +212,6 @@
   }
   // The sections visitors see: every section except hidden ones.
   const shownSections = () => homeSections().filter((sec) => !sec.hidden);
-
-  // First run: a device with no videos and nothing set up yet opens on one Load CapReel Config button, so a new
-  // user never has to find it in Settings. Start empty (or any import) leaves it for good.
-  const FIRST_RUN_KEY = "kioskFirstRunDone";
-  const firstRun = () => !videos.length && !localStorage.getItem(FIRST_RUN_KEY)
-    && ![CUSTOM_KEY, HIDDEN_KEY, DELETED_KEY, RESTR_KEY, DEV_KEY, SEC_KEY, NAMES_KEY, DESC_KEY].some((k) => localStorage.getItem(k));
-  function renderFirstRun(view) {
-    const note = el("div", { class: "bk-note fr-note", role: "status" });
-    const load = el("button", { type: "button", class: "bk-btn bk-setup fr-load" }, `Load ${CONFIG}`);
-    const pick = configPicker(note, (b) => { load.disabled = b; });
-    load.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(note); });
-    const skip = el("button", { type: "button", class: "fr-skip" }, "Start empty instead");
-    skip.addEventListener("click", () => { localStorage.setItem(FIRST_RUN_KEY, "1"); render(); });
-    view.append(el("div", { class: "first-run" },
-      el("h2", {}, `Welcome to ${CFG.title}`),
-      el("p", {}, `Got a ${CONFIG} file? AirDrop it to this ${DEVICE} and tap Accept, then tap Load and pick it. ` +
-        "Titles, videos, pictures, categories and their order all come across in one go."),
-      load, pick, note, skip));
-  }
 
   // Home is one row of payload squares that runs off the right edge and scrolls sideways.
   // Each section (SAR, Medical...) is a group in that row, with its name above its squares.
@@ -1409,7 +1388,6 @@
     if (changed && !items.some((x) => x.s !== "ok")) okItem(`Done: this ${DEVICE} is set up. Close Settings to see Home.`);
     showChecklist(note, items);
     if (changed) {
-      localStorage.setItem(FIRST_RUN_KEY, "1");
       sessionStorage.setItem("kioskImportList", JSON.stringify(items));
       draft = null;
       setTimeout(() => location.reload(), 1200);
@@ -1434,7 +1412,7 @@
       return quota ? Math.max(0, quota - usage) : null;
     } catch { return null; }
   }
-  // A file picker for a CapReel Config (or its separate parts); chosen files go to importFiles.
+  // The file picker behind Load CapReel Config (the config file or its separate parts); chosen files go to importFiles.
   function configPicker(note, busy) {
     const pick = el("input", { type: "file", multiple: "", hidden: "" });
     pick.addEventListener("change", async () => {

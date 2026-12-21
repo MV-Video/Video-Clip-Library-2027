@@ -67,12 +67,11 @@ To set up a new user:
 1. On your iPhone or iPad, open Settings and tap **Export CapReel Config**, then **Share** beside **CapReel Config** and pick AirDrop.
 2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads (any folder works).
 3. Open the kiosk link in Safari, tap **Share**, then **Add to Home Screen**, and open the kiosk from that icon.
-4. A brand-new device opens on a **Load CapReel Config** screen. Tap it and pick the file. Everything loads and the page reloads with a checklist.
+4. Open Settings (the gear), scroll to the bottom, tap **Load CapReel Config** and pick the file. Everything loads and the page reloads with a checklist.
 5. Delete the file from Files afterwards: it is about the size of all the videos.
 
 - **Export CapReel Config** (on the device that has the videos) changes nothing; it lists files to send. First is **CapReel Config**: one `.mvkiosk` file with the settings (category names and order, Restricted, Under Development and Hidden, payload names and descriptions) and every category's videos with their titles, descriptions, order and thumbnails. Under **Big library? Send it in parts instead** are the same contents as separate files: one **Settings** file (`.json`) and one file per category (`.mvkiosk`), for a big library or to resend one category. Videos are copied byte for byte, never re-encoded. On iPad and iPhone tap **Share** and pick AirDrop or Save to Files; on a computer, **Download**.
 - **Load CapReel Config** (on the new device): tap it and pick the CapReel Config file, or the Settings file and category files together. It adds the settings, then the videos. Videos already on the device aren't stored twice, nothing is deleted, and a file that arrived cut short is refused with a message. It saves right away, the page reloads, and a **New device checklist** shows what came across (✓) and any category files still to import (○).
-- **First run:** a device with no videos and no settings opens on a welcome screen with one **Load CapReel Config** button, so a new user doesn't have to find it in Settings. **Start empty instead** goes to the normal Home screen and the welcome screen doesn't come back.
 - **Home Screen only:** on iPhone and iPad, loading from a Safari tab is refused with steps to add the kiosk to the Home Screen first, because a Safari tab keeps its own storage and the videos would not show up in the Home Screen app.
 - **Space check:** before loading, the file's size is compared with the space free for the app. If it won't fit, nothing is loaded and the message says how much is needed.
 - iPhone to iPad and iPad to iPhone work the same way; the layout adapts on load.
