@@ -363,18 +363,19 @@
   #settingsDlg .s-bullets { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
   #settingsDlg .s-bullets li + li { margin-top: 2px; }
   .bk-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 10px; }
-  .bk-btn { background: var(--panel-2); border: 1px solid var(--panel-2); color: var(--text); border-radius: 12px; padding: 11px 18px; font-size: 16px; font-weight: 600; }
-  .bk-btn:disabled { opacity: .5; }
+  /* CapReel Config buttons: all the same neutral look (clearly tappable, not coloured); blue only while pressed. */
+  .bk-btn, .bk-row .bk-send { background: var(--panel-2); border: 1.5px solid var(--muted); color: var(--text); border-radius: 12px; padding: 11px 18px; font-size: 16px; font-weight: 600; }
+  .bk-btn:active, .bk-row .bk-send:active { background: var(--accent); border-color: var(--accent); color: #0b1220; }
+  .bk-btn:disabled, .bk-row .bk-send:disabled { opacity: .5; }
   .bk-list { display: flex; flex-direction: column; }
   .bk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
   .bk-row .bk-name { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bk-row .bk-info { color: var(--muted); font-size: 14px; text-align: right; }
-  .bk-row .bk-send { background: var(--accent); border: 0; color: #0b1220; border-radius: 10px; padding: 9px 16px; font-size: 15px; font-weight: 600; }
+  .bk-row .bk-send { border-radius: 10px; padding: 9px 16px; font-size: 15px; }
   .bk-all { margin-top: 10px; align-self: flex-start; }
   .bk-note { color: var(--muted); font-size: 14px; margin: 8px 0 10px; min-height: 18px; line-height: 1.4; }
   /* Backup and new device setup sits last in Settings, below a dividing line. */
   #settingsDlg .s-divider { border: 0; border-top: 2px solid var(--panel-2); margin: 22px 0 4px; }
-  .bk-setup { background: var(--accent); border-color: var(--accent); color: #0b1220; }
   .bk-what { margin: 6px 0 4px; }
   .bk-what-h { font-weight: 700; font-size: 15px; color: var(--text); margin-bottom: 2px; }
   .bk-row.bk-one .bk-name { font-weight: 700; }
