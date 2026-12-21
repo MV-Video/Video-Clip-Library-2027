@@ -66,7 +66,7 @@ At the very bottom of Settings, below a dividing line. Under the two buttons, a 
 To set up a new user:
 
 1. On your iPhone or iPad, open Settings and tap **Export CapReel Config**. The button stays blue while it works and the share sheet opens: pick AirDrop and the other device. A line under the buttons then says "AirDrop to another device."
-2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads.
+2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads (it is also at the top of Recents).
 3. Open the kiosk link in Safari, tap **Share**, then **Add to Home Screen**, and open the kiosk from that icon.
 4. Open Settings (the gear), scroll to the bottom, tap **Load CapReel Config** and pick the file. Everything loads and the page reloads with a checklist.
 5. Delete the file from Files afterwards: it is about the size of all the videos.
@@ -113,3 +113,7 @@ Keep the iPad on its charger while it is on display.
 
 - A payload marked `direct: true` in `config.js` (Payload Alpha for now) skips its category menu. With one video, tapping it plays that video; with more, it opens one row of all its videos. Remove the flag to bring the menu back.
 - Edit `config.js` (names, categories), bump `VERSION` in `sw.js`, and re-upload the folder. Already-loaded videos stay on the iPad as long as payload and category `id`s are unchanged.
+
+## App version
+
+The top of Settings shows **ver 1.0** next to the title, so everyone can see which version they are using. Change `APP_VERSION` near the top of `app.js` to bump it. It is separate from `VERSION` in `sw.js` (kiosk-vNN), which changes on every deploy.

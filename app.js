@@ -41,6 +41,9 @@
     if (/Android/.test(ua)) return /Mobile/.test(ua) ? "phone" : "tablet";
     return "device";
   })();
+  // The app version shown at the top of Settings, so everyone can tell which one they are using. Bump it by hand for
+  // a release people should notice; it is separate from the service worker's VERSION (kiosk-vNN), which changes every deploy.
+  const APP_VERSION = "1.0";
   const IDLE_MS = 120000;          // return to Home after 2 minutes with no touches
 
   const $ = (s) => document.querySelector(s);
@@ -1012,6 +1015,7 @@
         restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, del: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
     $("#settingsDevice").textContent = DEVICE;
+    $("#appVersion").textContent = `ver ${APP_VERSION}`;
     exportBuild = null;
     renderSettings(); showStorage();
     $("#settingsBody").scrollTop = 0;
@@ -1490,7 +1494,8 @@
     const share = (r) => {
       showList(r); note.textContent = after();
       return sendFiles([r.all.file], note).then(() => {
-        if (touch && !/^(Ready|Could not)/.test(note.textContent)) nextLine.textContent = "AirDrop to another device.";
+        if (touch && !/^(Ready|Could not)/.test(note.textContent))
+          nextLine.replaceChildren("AirDrop to another device.", el("span", { class: "bk-find" }, ` On that device, look in Files > Downloads (or Recents) for the ${CONFIG} file.`));
       });
     };
     exportBtn.addEventListener("click", () => {
@@ -1512,9 +1517,11 @@
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
     return [el("hr", { class: "s-divider" }), el("h4", {}, `${CONFIG}: copy this set-up to another iPhone or iPad`),
       el("div", { class: "bk-actions" }, importBtn, exportBtn, pick), nextLine,
+      // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
+      el("div", { class: "bk-find-hint" }, `Loading a ${CONFIG} sent to this ${DEVICE}? Tap Load, then look in Downloads (or Recents) for the ${CONFIG} file.`),
       steps(`Load ${CONFIG}`, [
         `Use it on the new ${DEVICE}, in ${CFG.title} opened from its Home Screen icon (not a Safari tab).`,
-        `Opens Choose File. Pick the ${CONFIG} file from any folder (AirDropped files are in Files > Downloads). You can also pick the Settings file and category files together.`,
+        `Opens Choose File. Pick the ${CONFIG} file from any folder (AirDropped files are in Downloads, or at the top of Recents). You can also pick the Settings file and category files together.`,
         "Checks first that there is room for it, and loads nothing if there isn't.",
         "Adds the categories, names, Restricted, Under Development and Hidden settings, then each category's videos with their titles, descriptions, order and thumbnails.",
         `Videos already on this ${DEVICE} are not stored twice, and nothing on it is deleted.`,
