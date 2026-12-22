@@ -193,6 +193,12 @@
   #player .vtitle { position: absolute; top: calc(27px + env(safe-area-inset-top)); left: calc(74px + env(safe-area-inset-left)); right: 80px;
     font-size: 20px; font-weight: 600; text-shadow: 0 1px 4px #000; opacity: .9; pointer-events: none;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Title color set to Black on the video's screen, for videos with a light background.
+     The letters are filled with white plus a black area the size of the picture (placed by placeTitleColor in app.js),
+     so they are black over the picture and stay white over the black bars around it. */
+  #player .vtitle.dark { color: transparent; -webkit-text-fill-color: transparent; text-shadow: none; opacity: 1;
+    background: linear-gradient(#000, #000) 0 0 / 0 0 no-repeat #fff; -webkit-background-clip: text; background-clip: text;
+    filter: drop-shadow(0 0 2px rgba(255,255,255,.7)); }
 
   /* Upload panel and dialogs */
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--panel-2); border-radius: 22px; padding: 26px 28px;
@@ -310,6 +316,15 @@
   #entryDlg .e-info { font-size: 17px; overflow-wrap: anywhere; }
   #entryDlg label.e-field { display: block; margin: 14px 0 0; }
   #entryDlg label.e-field > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 16px; }
+  /* Title color: a White / Black switch right under the Title box. */
+  #entryDlg .e-color { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+  #entryDlg .e-segs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--panel-2); }
+  #entryDlg .e-seg { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 9px;
+    background: none; color: var(--muted); font-size: 16px; font-weight: 600; }
+  #entryDlg .e-seg[aria-pressed=true] { background: var(--panel-2); border-color: var(--accent); color: var(--text); }
+  #entryDlg .e-dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #94a3b8; }
+  #entryDlg .e-dot.white { background: #fff; }
+  #entryDlg .e-dot.black { background: #000; }
   #entryDlg input[type=number] { width: 110px; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--panel-2); background: var(--bg); color: var(--text); text-align: center; }
   #entryDlg .e-row { display: flex; align-items: flex-end; gap: 28px; }
   #entryDlg .e-show { display: flex; align-items: flex-end; margin: 0; }

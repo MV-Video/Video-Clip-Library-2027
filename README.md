@@ -110,7 +110,7 @@ Keep the iPad on its charger while it is on display.
 
 - Every category shows three places: its videos first, then dashed "empty slots" (Video 1, Video 2, Video 3) until there are three. Each card is one video: a video card plays it, and an empty slot never plays. While unlocked, tapping an empty slot opens a new entry for that one video; while locked it shows "Coming soon" and does nothing. A category with more than three videos shows them all.
 - Airframe (`inline: true` in `config.js`) shows its three places right on Home, with no card to tap first.
-- **Video entry**: every video has the same fields: Title, Category, Description, Order, Thumbnail and (for a stored video) Change video and Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
+- **Video entry**: every video has the same fields: Title, Title color in video (White, or Black for videos with a light background; it only changes the title shown over the playing video, and any part of it over the black bars around the picture stays white), Category, Description, Order, Thumbnail and (for a stored video) Change video and Delete. An empty slot's entry also has **Choose video…**. While a video plays and the kiosk is unlocked, **Edit** (top right) opens that video's entry. Nothing is stored until **Save**; **Back** and **Cancel** leave without saving.
 - Every screen below Home has a **‹ Back** button at the top left, and the player has **‹ Back** at the top left too.
 - Home and a category's clips are one row that moves only left and right. Those screens don't scroll up or down.
 
