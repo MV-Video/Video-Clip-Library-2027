@@ -1601,7 +1601,7 @@
       el("p", { class: "s-lead" }, "After WebApp is setup and Capabilities Config File is received on device, import File into WebApp:"),
       el("div", { class: "bk-actions" },
         // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
-        action(importBtn, `Look in Downloads (or Recents) for the ${CONFIG} file`), pick), importNote,
+        action(importBtn, `Look in Downloads or Recents for the ${CONFIG} File.`), pick), importNote,
       steps("Notes about importing Capabilities Config File", [
         "System checks there is room for file; if not, nothing loads.",
         "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
