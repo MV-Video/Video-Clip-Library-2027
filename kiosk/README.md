@@ -64,7 +64,7 @@ The bottom of Settings shows how many videos are stored and how much space they 
 The bottom of Settings has two sections, each below a dividing line:
 
 - **Import Videos and Settings**: the **Import File** button and notes about importing. Messages and the after-import checklist show under the button.
-- **Share videos and all settings to a new device**: **Step 1: Share link for WebApp** has the app's web address (selectable, with **Copy**, **Text** and **Share** buttons; Text opens a new text with the address in it and the recipient left blank), and the steps for putting it on a new device. **Step 2: Share videos and settings in Capabilities Config File** has the **Export File** button and notes about exporting.
+- **Share videos and all settings to a new device**: **Step 1: Share link for WebApp** has the app's web address (selectable, with **Copy** and **Text** buttons; Text opens a new text with the address in it and the recipient left blank). **Step 2: Send directions to setup on new device** has the steps for putting it on a new device, in a box, with the same two buttons to send them. **Step 3: Share videos and settings in Capabilities Config File** has the **Export File** button and notes about exporting.
 
 To set up a new user:
 
