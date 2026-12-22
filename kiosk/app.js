@@ -481,9 +481,25 @@
     $("#player").classList.add("open");
     // The player takes the screen above the bottom bar, so the bar stays visible and visitors can always get back.
     document.body.classList.add("playing");
+    $("#vtitle").classList.toggle("dark", v.titleColor === "black");
+    placeTitleColor();
     renderCrumbs($("#crumbs"), payload(v.payloadId), category(payload(v.payloadId), v.categoryId), v);
     try { await video.play(); } catch { /* user can press play */ }
   }
+  // A Black title is black only where it lies over the picture. The bars around a picture that doesn't fill the screen
+  // (above it on an upright iPhone, beside it on a sideways one) are black, so any part of the title there stays white.
+  function placeTitleColor() {
+    const t = $("#vtitle"), video = $("#video");
+    if (!t.classList.contains("dark")) return;
+    const box = video.getBoundingClientRect(), at = t.getBoundingClientRect();
+    const k = video.videoWidth ? Math.min(box.width / video.videoWidth, box.height / video.videoHeight) : 0;
+    const w = video.videoWidth * k, h = video.videoHeight * k;
+    t.style.backgroundPosition = `${box.left + (box.width - w) / 2 - at.left}px ${box.top + (box.height - h) / 2 - at.top}px`;
+    t.style.backgroundSize = `${w}px ${h}px`;
+  }
+  for (const ev of ["loadedmetadata", "resize"]) $("#video").addEventListener(ev, placeTitleColor);
+  if (window.ResizeObserver) new ResizeObserver(placeTitleColor).observe($("#player"));
+  else window.addEventListener("resize", placeTitleColor);
   function closePlayer() {
     const video = $("#video");
     if (!$("#player").classList.contains("open")) return;
@@ -756,8 +772,9 @@
     if (anyCat) order = nextFree(section);
     entry = v
       ? { v, file: null, title: v.title, description: v.description || "", section, order, show: !v.hidden, del: false,
+          titleColor: v.titleColor === "black" ? "black" : "white",
           thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }
-      : { v: null, file: null, title: "", description: "", section, order, show: true, del: false,
+      : { v: null, file: null, title: "", description: "", section, order, show: true, del: false, titleColor: "white",
           thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: anyCat ? null : homeNumber(pid, slot), anyCat };
     // Where a stored video is now, so Category and Order can tell a move to another category from a change in place.
     if (v) { entry.fromSection = section; entry.fromOrder = order; }
@@ -779,6 +796,13 @@
     const field = (label, input) => el("label", { class: "e-field" }, el("span", {}, label), input);
     const title = el("input", { type: "text", maxlength: "120", placeholder: "Video title" });
     title.value = d.title; title.addEventListener("input", () => { d.title = title.value; });
+    // Title color: the title over the playing video is white, or black for videos with a light background.
+    const colorBtns = ["white", "black"].map((c) => el("button", { type: "button", class: "e-seg", onclick: () => { d.titleColor = c; showColor(); } },
+      el("span", { class: `e-dot ${c}`, "aria-hidden": "true" }), c === "white" ? "White" : "Black"));
+    const showColor = () => colorBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(d.titleColor === ["white", "black"][i])));
+    const colorField = el("div", { class: "e-color" }, el("span", { class: "e-lbl" }, "Title color in video"),
+      el("div", { class: "e-segs", role: "group", "aria-label": "Title color in video" }, ...colorBtns));
+    showColor();
     const place = el("select", {});
     // The last choice, * HIDDEN * (always at the bottom of the list), is not a place on Home: a video put there is kept on this device but shows nowhere,
     // not on Home and not in the bottom bar. Settings lists it under Hidden videos; picking a category brings it back.
@@ -894,7 +918,7 @@
         el("div", { class: "e-pic" }, pic, cap, picFile, camFile),
         el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, needsFile ? fileBtn : null, fileInp,
           el("div", { class: "e-menu-wrap" }, changePic, menu))),
-      field("Title", title), field("Category", place), field("Description", desc),
+      field("Title", title), colorField, field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, orderField, d.v ? el("div", { class: "e-acts" }, hasVideo(d.v) ? change : null, del) : null),
       visHint, note);
     showHidden(); syncChange();
@@ -959,7 +983,7 @@
         if (adding) { Object.assign(base, { type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration }); delete base.noVideo; }
         else if (!d.v) Object.assign(base, { size: 0, duration: 0, noVideo: true });
         const fallback = d.v ? d.v.title : d.file ? d.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") : "Untitled";
-        const rec = { ...base, payloadId, categoryId, title: d.title.trim() || fallback, hidden: !d.show,
+        const rec = { ...base, payloadId, categoryId, title: d.title.trim() || fallback, titleColor: d.titleColor, hidden: !d.show,
                       thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
         const text = d.description.trim();
         if (text) rec.description = text; else delete rec.description;
@@ -1000,7 +1024,7 @@
 
   /* ---------- Settings ---------- */
   // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
-  // Video records keep all their old fields and gain three optional ones: description, order and hidden.
+  // Video records keep all their old fields and gain four optional ones: description, order, hidden and titleColor ("black"; anything else is white).
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
   let draft = null;
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
