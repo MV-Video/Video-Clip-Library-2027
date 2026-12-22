@@ -1484,7 +1484,7 @@
   }
   // Step 2 of sharing: how to put the app on the new device, boxed. What is sent is the same list as plain text.
   function directionsRow() {
-    const steps = [["On new device, open received URL link"], ["Share"], ["Add to Home Screen", "(Open as WebApp with green button ON)"]];
+    const steps = [["On new iPhone or iPad, open received URL link"], ["Share"], ["Add to Home Screen", "(Open as WebApp with green button ON)"]];
     const box = el("ul", { class: "s-hint s-bullets dir-box" },
       ...steps.map(([step, more]) => el("li", {}, step, more ? el("br") : null, more)));
     return sendRow(box, steps.map((x) => `\u2022 ${x.join("\n  ")}`).join("\n"), "Directions");
