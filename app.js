@@ -1026,14 +1026,16 @@
     const body = $("#settingsBody"); body.replaceChildren();
     body.append(el("h4", {}, "Categories"),
       el("ul", { class: "s-hint s-bullets" },
-        ...["Indicate the Category Titles in the main screen.",
-            "Those Category Titles will be selectable in the Category List when adding a Video.",
-            "Categories, Restricted and Under Development options need to be set and saved on each device.",
-            "Videos in a Restricted Category are inaccessible from the Home Screen until unchecked.",
-            "Tiles in an Under Development Category show a green circle and square in place of their pictures and are titled Under Development; their videos still play.",
-            "Every Category is shown by default. Tick Hide to leave a Category off the Home Screen and the bottom bar; its videos are kept as they are, and untick it to bring the Category back.",
-            "Tick Delete to remove a Category when you tap Save. Its videos are not deleted: they are set to Hidden and listed under Hidden videos below, where Open lets you move each one to another Category.",
-            "Keep each video to 30 seconds or less, and the library to about 20 videos. These are guidelines; CapReel doesn't check them."].map((t) => el("li", {}, t))));
+        ...["Indicate the Category Titles for the Home Screen.",
+            "Category Titles will be selectable in a List when adding a Video.",
+            "Videos and their attributes can be changed on each device.",
+            "Videos flagged as Restricted are inaccessible from Home Screen until unchecked.",
+            "Videos flagged as Under Development will still play.",
+            "Videos flagged Restricted will not play.",
+            "Hiding a Category and its associated Videos does not delete the Videos.",
+            "Deleting a Category does not delete its videos, they are set to Hidden.",
+            "Hidden Videos can be reclassified into different Categories.",
+            "Best practice is to keep videos to under 30 seconds."].map((t) => el("li", {}, t))));
     // A title over each column of checkboxes: Restricted (red), Under Development (green), Hide (blue), Delete (red outline).
     const list = el("div", { class: "cat-list" },
       el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),
@@ -1543,14 +1545,15 @@
     const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
     return [el("hr", { class: "s-divider" }),
       // First, how someone with a new device gets the app itself; the config file below then brings the videos.
-      el("h4", {}, "Share videos and their settings to other devices"),
+      el("h4", {}, "Share videos and all settings to a new device"),
       linkRow(),
       el("ul", { class: "s-hint s-bullets" },
-        el("li", {}, "Share link to User with new Device."),
-        el("li", {}, "User opens link on new Device."),
-        el("li", {}, "Press Share icon."),
-        el("li", {}, "Press Add to Home Screen.", el("br"), "(Be sure to Open as WebApp with green button on)"),
-        el("li", {}, "Press Add.")),
+        el("li", {}, "Share the above link to a user with new device"),
+        el("li", {}, "On new device",
+          el("ul", { class: "s-sub" },
+            el("li", {}, "Open the URL link"),
+            el("li", {}, "Share"),
+            el("li", {}, "Add to Home Screen", el("br"), "(Be sure to Open as WebApp with green button on)")))),
       el("h4", {}, "Capabilities Reel Config File"),
       el("div", { class: "bk-actions" },
         action(exportBtn, "Export and share via AirDrop to a new device"),
@@ -1568,7 +1571,7 @@
         "Choose AirDrop to the new device.",
         "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
         "Videos are copied unchanged.",
-        `${CONFIG} file is the size of all videos, so delete after it is transferred.`,
+        `${CONFIG} file is the size of all videos, so if you save it locally, delete after transfer.`,
         `If you save the exported config file to your own device, open Files, find the ${CONFIG} file under Recents or where you saved it, press and hold file, tap Delete.`]),
       list, note];
   }
