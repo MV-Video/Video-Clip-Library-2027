@@ -1291,7 +1291,8 @@
       const base = ((CFG.sections || []).find((s) => s.id === c.id) || {}).baseName;
       if (c.name !== base) names[c.id] = c.name;
     }
-    const restr = {}, dev = {}, hidden = [], deleted = [];
+    // Restricted stays on when either side has it: an import never makes a restricted video playable.
+    const restr = restrictedSecs(), dev = {}, hidden = [], deleted = [];
     for (const c of cats) { if (c.restricted) restr[c.id] = true; if (c.dev) dev[c.id] = true; if (c.hidden) hidden.push(c.id); if (c.deleted) deleted.push(c.id); }
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
     localStorage.setItem(SEC_KEY, JSON.stringify(names));
@@ -1303,7 +1304,10 @@
     if (cats.some((c) => "deleted" in c)) localStorage.setItem(DELETED_KEY, JSON.stringify(deleted));
     if (data.payloadNames) localStorage.setItem(NAMES_KEY, JSON.stringify(data.payloadNames));
     if (data.payloadDescriptions) localStorage.setItem(DESC_KEY, JSON.stringify(data.payloadDescriptions));
-    return `Settings applied: ${cats.length} categor${cats.length === 1 ? "y" : "ies"}.`;
+    // This device's own videos in a category the file deletes: start() sets them to Hidden when the page reloads.
+    const gone = new Set(deleted), moved = videos.filter((v) => !v.hidden && gone.has(secOfVideo(v))).length;
+    return `Settings applied: ${cats.length} categor${cats.length === 1 ? "y" : "ies"}.` +
+      (moved ? ` ${nVideos(moved)} in a deleted category moved to Hidden videos.` : "");
   }
 
   // Adds a category file's category (when this device doesn't have it) and its videos.
@@ -1319,11 +1323,12 @@
       const list = readList(CUSTOM_KEY);
       if (!list.some((x) => x.id === c.id)) list.push({ id: c.id, name: c.name || "New category" });
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
-      if (c.restricted) { const r = restrictedSecs(); r[c.id] = true; localStorage.setItem(RESTR_KEY, JSON.stringify(r)); }
       if (c.dev) { const u = devSecs(); u[c.id] = true; localStorage.setItem(DEV_KEY, JSON.stringify(u)); }
       if (c.hidden) { const h = readList(HIDDEN_KEY); if (!h.includes(c.id)) h.push(c.id); localStorage.setItem(HIDDEN_KEY, JSON.stringify(h)); }
       added = true;
     }
+    // Restricted in the file restricts it here too, also in a category this device already had.
+    if (c.restricted && secId) { const r = restrictedSecs(); r[secId] = true; localStorage.setItem(RESTR_KEY, JSON.stringify(r)); }
     // Where each video goes. Its own payload when this device has it in the same category; otherwise the category's
     // place for any number of videos. A fixed object that already shows another video keeps it, and the imported one
     // goes after the category's other videos instead.
@@ -1556,6 +1561,7 @@
       steps("Notes about importing Capabilities Config File", [
         "System checks there is room for file; if not, nothing loads.",
         "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
+        "Your existing videos stay. Category settings are replaced by the ones in the file.",
         "Saves immediately, displays what has imported and anything left to import."]),
       el("hr", { class: "s-divider" }),
       // First, how someone with a new device gets the app itself; the config file below then brings the videos.
@@ -1637,6 +1643,18 @@
     }
   }
 
+  // A video in a deleted category that isn't set to Hidden would show nowhere, not even under Hidden videos. That
+  // happens when an imported file deletes a category this device has videos in, so those are set to Hidden here.
+  async function hideStranded() {
+    const gone = new Set((CFG.sections || []).filter((s) => s.deleted).map((s) => s.id));
+    const lost = videos.filter((v) => !v.hidden && gone.has(secOfVideo(v)));
+    if (!lost.length) return;
+    const d = await db(); const tx = d.transaction("meta", "readwrite");
+    for (const v of lost) tx.objectStore("meta").put({ ...v, hidden: true });
+    await done(tx);
+    videos = await allMeta();
+  }
+
   /* ---------- Start ---------- */
   async function start() {
     // iPhone and iPad Safari only show a button's pressed look (:active) when the page listens for touches.
@@ -1649,6 +1667,7 @@
     localStorage.removeItem("kioskLocked");
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     try { videos = await allMeta(); } catch (e) { console.error(e); videos = []; }
+    try { await hideStranded(); } catch (e) { console.warn("Could not move videos to Hidden", e); }
     render(); resetIdle();
     // After an import the page reloads: Settings opens again with what was imported.
     let imported = null;
