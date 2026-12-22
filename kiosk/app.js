@@ -1460,30 +1460,34 @@
   }
 
   let exportBuild = null;     // the CapReel Config being prepared for Export; cleared each time Settings opens
-  // This app's own web address, as text that can be selected, with Copy, Text and (where the device has a share sheet) Share.
-  function linkRow() {
-    const url = new URL("./", location.href).href;
-    const text = el("span", { class: "link-url" }, url);
+  // Text that can be selected (shown in the element given), with a Copy button and, on touch devices, a Text button.
+  function sendRow(shown, text, what) {
     const said = el("span", { class: "link-said", role: "status" });
     const copy = el("button", { type: "button", class: "bk-btn" }, "Copy");
     copy.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(url); said.textContent = "Link copied."; }
+      try { await navigator.clipboard.writeText(text); said.textContent = `${what} copied.`; }
       catch {
-        // Copying isn't allowed here: select the address, so it can be copied by hand.
-        getSelection().selectAllChildren(text); said.textContent = "Press and hold the selected link, then tap Copy.";
+        // Copying isn't allowed here: select the text, so it can be copied by hand.
+        getSelection().selectAllChildren(shown); said.textContent = "Press and hold the selected text, then tap Copy.";
       }
     });
-    const share = navigator.share ? el("button", { type: "button", class: "bk-btn" }, "Share") : null;
-    if (share) share.addEventListener("click", async () => {
-      said.textContent = "";
-      try { await navigator.share({ title: CFG.title, url }); }
-      catch (e) { if (!e || e.name !== "AbortError") said.textContent = "Could not open Share. Tap Copy instead."; }
-    });
-    // Opens a new text message with the address already in it and To left blank, for the user to pick who gets it.
+    // Opens a new text message with the text already in it and To left blank, for the user to pick who gets it.
     // "?&body=" is the form both iPhone/iPad and Android read. Only on touch devices: many computers can't send texts.
-    const sms = touch ? el("a", { class: "bk-btn link-sms", href: `sms:?&body=${encodeURIComponent(url)}` }, "Text") : null;
+    const sms = touch ? el("a", { class: "bk-btn link-sms", href: `sms:?&body=${encodeURIComponent(text)}` }, "Text") : null;
     if (sms) sms.addEventListener("click", () => { said.textContent = ""; });
-    return el("div", { class: "link-row" }, text, copy, sms, share, said);
+    return el("div", { class: "link-row" }, shown, copy, sms, said);
+  }
+  // Step 1 of sharing: this app's own web address.
+  function linkRow() {
+    const url = new URL("./", location.href).href;
+    return sendRow(el("span", { class: "link-url" }, url), url, "Link");
+  }
+  // Step 2 of sharing: how to put the app on the new device, boxed. What is sent is the same list as plain text.
+  function directionsRow() {
+    const steps = [["On new device, open received URL link"], ["Share"], ["Add to Home Screen", "(Open as WebApp with green button ON)"]];
+    const box = el("ul", { class: "s-hint s-bullets dir-box" },
+      ...steps.map(([step, more]) => el("li", {}, step, more ? el("br") : null, more)));
+    return sendRow(box, steps.map((x) => `\u2022 ${x.join("\n  ")}`).join("\n"), "Directions");
   }
   // The Backup part of Settings.
   function backupSection() {
@@ -1558,14 +1562,10 @@
       el("h4", {}, "Share videos and all settings to a new device"),
       el("div", { class: "step-title" }, "Step 1: Share link for WebApp"),
       linkRow(),
-      el("ul", { class: "s-hint s-bullets" },
-        el("li", {}, "Share the above link to a user with new device"),
-        el("li", {}, "On new device",
-          el("ul", { class: "s-sub" },
-            el("li", {}, "Open the URL link"),
-            el("li", {}, "Share"),
-            el("li", {}, "Add to Home Screen", el("br"), "(Be sure to Open as WebApp with green button on)")))),
-      el("div", { class: "step-title" }, "Step 2: Share videos and settings in Capabilities Config File"),
+      el("p", { class: "s-hint" }, "Send above link to a user or new device."),
+      el("div", { class: "step-title" }, "Step 2: Send directions to setup on new device"),
+      directionsRow(),
+      el("div", { class: "step-title" }, "Step 3: Share videos and settings in Capabilities Config File"),
       el("div", { class: "bk-actions" }, action(exportBtn, "Export and share via AirDrop to a new device")), nextLine,
       steps("Notes about exporting Capabilities Config File", [
         "Changes nothing on this device.",

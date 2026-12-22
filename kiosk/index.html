@@ -365,11 +365,12 @@
   .prow b { font-size: 17px; }
   #settingsDlg .s-hint { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
   #settingsDlg .s-bullets { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
-  #settingsDlg .s-sub { margin: 2px 0 0; padding-left: 18px; }
   #settingsDlg .s-bullets li + li { margin-top: 2px; }
   /* The app's web address: a tap selects all of it, ready to copy. */
   .link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 12px; }
   .link-url { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; font-size: 16px; line-height: 1.4; -webkit-user-select: all; user-select: all; -webkit-touch-callout: default; }
+  /* The directions for a new device: a white box; a tap selects all of it, ready to copy. */
+  #settingsDlg .dir-box { flex: 1 1 100%; margin: 0; padding: 12px 14px 12px 32px; border: 1.5px solid #fff; border-radius: 12px; color: var(--text); font-size: 16px; -webkit-user-select: all; user-select: all; -webkit-touch-callout: default; }
   .link-sms { text-decoration: none; }
   .link-said { flex-basis: 100%; color: var(--muted); font-size: 15px; }
   .link-said:empty { display: none; }
@@ -384,9 +385,9 @@
   .bk-next:empty { display: none; }
   .bk-next .bk-find { display: block; color: var(--muted); font-weight: 400; font-size: 15px; margin-top: 2px; }
   .bk-hint { color: var(--muted); font-size: 15px; margin-top: 6px; line-height: 1.4; }
-  /* The two steps of sharing to a new device. */
+  /* The steps of sharing to a new device. */
   .step-title { font-size: 16px; font-weight: 700; color: var(--text); margin: 4px 0 8px; }
-  .s-bullets + .step-title { margin-top: 20px; }
+  .step-title ~ .step-title { margin-top: 20px; }
   .bk-list { display: flex; flex-direction: column; }
   .bk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
   .bk-row .bk-name { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
