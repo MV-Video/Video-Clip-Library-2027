@@ -1548,24 +1548,14 @@
     const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, "Import File");
     const pick = configPicker(importNote, (b) => { importBtn.disabled = exportBtn.disabled = b; });
     importBtn.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(importNote); });
-    // Kept at the bottom of Settings: importing first, then sharing, each below a dividing line. Under each button,
+    // Kept at the bottom of Settings: sharing first, then setting up the new device, each below a dividing line. Under each button,
     // what it does, step by step, so nobody taps one without knowing what will happen.
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
     const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
     return [el("hr", { class: "s-divider" }),
-      el("h4", {}, "Import Videos and Settings"),
-      el("div", { class: "bk-actions" },
-        // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
-        action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), importNote,
-      steps("Notes about importing Capabilities Config File", [
-        "System checks there is room for file; if not, nothing loads.",
-        "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
-        "Your existing videos stay. Category settings are replaced by the ones in the file.",
-        "Saves immediately, displays what has imported and anything left to import."]),
-      el("hr", { class: "s-divider" }),
-      // First, how someone with a new device gets the app itself; the config file below then brings the videos.
-      el("h4", {}, "Share videos and all settings to a new device"),
+      // First, how someone with a new device gets the app itself; the config file (Step 3) then brings the videos.
+      el("h4", {}, "Share videos and all settings TO a new device"),
       el("div", { class: "step-title" }, "Step 1: Share link for WebApp"),
       linkRow(),
       el("p", { class: "s-hint" }, "Send above link to a user or new device."),
@@ -1581,7 +1571,17 @@
         "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
         "Videos are copied unchanged.",
         `${CONFIG} file is the size of all videos. If you save it to your own device, delete it after transfer: open Files, find it under Recents or where you saved it, press and hold the file, then tap Delete.`]),
-      list, note];
+      list, note,
+      el("hr", { class: "s-divider" }),
+      el("h4", {}, "Setup videos and settings ON new device"),
+      el("div", { class: "bk-actions" },
+        // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
+        action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), importNote,
+      steps("Notes about importing Capabilities Config File", [
+        "System checks there is room for file; if not, nothing loads.",
+        "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
+        "Your existing videos stay. Category settings are replaced by the ones in the file.",
+        "Saves immediately, displays what has imported and anything left to import."])];
   }
   function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
 
