@@ -61,7 +61,7 @@ The bottom of Settings shows how many videos are stored and how much space they 
 
 ## CapReel Config: copy the set-up to another iPhone or iPad
 
-At the very bottom of Settings, below a dividing line. It starts with **Share videos and their settings to other devices**, the app's web address (selectable, with **Copy**, **Text Message** and **Share** buttons; Text Message opens a new text with the address in it and the recipient left blank) and the steps for putting it on a new device, followed by **Capabilities Reel Config File**. Each button has a one-line note under it, and the notes below say what importing and exporting do.
+At the very bottom of Settings, below a dividing line. It starts with **Share videos and their settings to other devices**, the app's web address (selectable, with **Copy**, **Text** and **Share** buttons; Text opens a new text with the address in it and the recipient left blank) and the steps for putting it on a new device, followed by **Capabilities Reel Config File**. Each button has a one-line note under it, and the notes below say what importing and exporting do.
 
 To set up a new user:
 

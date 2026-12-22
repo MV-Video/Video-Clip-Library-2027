@@ -1459,7 +1459,7 @@
   }
 
   let exportBuild = null;     // the CapReel Config being prepared for Export; cleared each time Settings opens
-  // This app's own web address, as text that can be selected, with Copy, Text Message and (where the device has a share sheet) Share.
+  // This app's own web address, as text that can be selected, with Copy, Text and (where the device has a share sheet) Share.
   function linkRow() {
     const url = new URL("./", location.href).href;
     const text = el("span", { class: "link-url" }, url);
@@ -1480,7 +1480,7 @@
     });
     // Opens a new text message with the address already in it and To left blank, for the user to pick who gets it.
     // "?&body=" is the form both iPhone/iPad and Android read. Only on touch devices: many computers can't send texts.
-    const sms = touch ? el("a", { class: "bk-btn link-sms", href: `sms:?&body=${encodeURIComponent(url)}` }, "Text Message") : null;
+    const sms = touch ? el("a", { class: "bk-btn link-sms", href: `sms:?&body=${encodeURIComponent(url)}` }, "Text") : null;
     if (sms) sms.addEventListener("click", () => { said.textContent = ""; });
     return el("div", { class: "link-row" }, text, copy, sms, share, said);
   }
