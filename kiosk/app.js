@@ -1556,7 +1556,7 @@
       el("hr", { class: "s-divider" }),
       // First, how someone with a new device gets the app itself; the config file below then brings the videos.
       el("h4", {}, "Share videos and all settings to a new device"),
-      el("div", { class: "link-label" }, "Share link:"),
+      el("div", { class: "step-title" }, "Step 1: Share link for WebApp"),
       linkRow(),
       el("ul", { class: "s-hint s-bullets" },
         el("li", {}, "Share the above link to a user with new device"),
@@ -1565,7 +1565,7 @@
             el("li", {}, "Open the URL link"),
             el("li", {}, "Share"),
             el("li", {}, "Add to Home Screen", el("br"), "(Be sure to Open as WebApp with green button on)")))),
-      el("h4", {}, "Share Capabilities Reel Config File"),
+      el("div", { class: "step-title" }, "Step 2: Share videos and settings in Capabilities Config File"),
       el("div", { class: "bk-actions" }, action(exportBtn, "Export and share via AirDrop to a new device")), nextLine,
       steps("Notes about exporting Capabilities Config File", [
         "Changes nothing on this device.",
