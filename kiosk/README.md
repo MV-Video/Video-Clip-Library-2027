@@ -63,15 +63,15 @@ The bottom of Settings shows how many videos are stored and how much space they 
 
 The bottom of Settings has two sections, each below a dividing line:
 
-- **Import Videos and Settings**: the **Import File** button and notes about importing. Messages and the after-import checklist show under the button.
-- **Share videos and all settings to a new device**: **Step 1: Share link for WebApp** has the app's web address (selectable, with **Copy** and **Text** buttons; Text opens a new text with the address in it and the recipient left blank). **Step 2: Send directions to setup on new device** has the steps for putting it on a new device, in a box, with the same two buttons to send them. **Step 3: Share videos and settings in Capabilities Config File** has the **Export File** button and notes about exporting.
+- **Share videos and all settings TO a new device**: **Step 1: Share link for WebApp** has the app's web address (selectable, with **Copy** and **Text** buttons; Text opens a new text with the address in it and the recipient left blank). **Step 2: Send directions to setup on new device** has the steps for putting it on a new device, in a box, with the same two buttons to send them. **Step 3: Share videos and settings in Capabilities Config File** has the **Export File** button and notes about exporting.
+- **Setup videos and settings ON new device**: the **Import File** button and notes about importing. Messages and the after-import checklist show under the button.
 
 To set up a new user:
 
 1. On your iPhone or iPad, open Settings and tap **Export File**. The button stays blue while it works and the share sheet opens: pick AirDrop and the other device. A line under the button then says "AirDrop to another device."
 2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads (it is also at the top of Recents).
 3. Open the kiosk link in Safari, tap **Share**, then **Add to Home Screen**, and open the kiosk from that icon.
-4. Open Settings (the gear), scroll down to **Import Videos and Settings**, tap **Import File** and pick the file. Everything loads and the page reloads with a checklist.
+4. Open Settings (the gear), scroll down to **Setup videos and settings ON new device**, tap **Import File** and pick the file. Everything loads and the page reloads with a checklist.
 5. Delete the file from Files afterwards: it is about the size of all the videos.
 
 - **Export File** (on the device that has the videos) changes nothing; it opens the share sheet (on a computer, a download) with **CapReel Config**: one `.mvkiosk` file with the settings (category names and order, Restricted, Under Development and Hidden, payload names and descriptions) and every category's videos with their titles, descriptions, order and thumbnails. Under **Big library? Send it in parts instead** are the same contents as separate files: one **Settings** file (`.json`) and one file per category (`.mvkiosk`), for a big library or to resend one category. Videos are copied byte for byte, never re-encoded. A summary line under the button shows what the file holds and its size; each part file has its own **Share** (or **Download**) button.
