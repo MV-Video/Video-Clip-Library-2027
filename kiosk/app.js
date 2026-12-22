@@ -1516,7 +1516,16 @@
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
     const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
-    return [el("hr", { class: "s-divider" }), el("h4", {}, "Capabilities Reel Config File"),
+    return [el("hr", { class: "s-divider" }),
+      // First, how someone with a new device gets the app itself; the config file below then brings the videos.
+      el("h4", {}, "Share videos and their settings to other devices"),
+      el("ul", { class: "s-hint s-bullets" },
+        el("li", {}, "Share link to User with new Device."),
+        el("li", {}, "User opens link on new Device."),
+        el("li", {}, "Press Share icon."),
+        el("li", {}, "Press Add to Home Screen.", el("br"), "(Be sure to Open as WebApp with green button on)"),
+        el("li", {}, "Press Add.")),
+      el("h4", {}, "Capabilities Reel Config File"),
       el("div", { class: "bk-actions" },
         action(exportBtn, "Export and share via AirDrop to a new device"),
         // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
