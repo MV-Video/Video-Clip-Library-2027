@@ -61,18 +61,18 @@ The bottom of Settings shows how many videos are stored and how much space they 
 
 ## CapReel Config: copy the set-up to another iPhone or iPad
 
-At the very bottom of Settings, below a dividing line. Under the two buttons, a bulleted list says what each one does before you tap it.
+At the very bottom of Settings, below a dividing line. The section is titled **Capabilities Reel Config File**. Each button has a one-line note under it, and the notes below say what importing and exporting do.
 
 To set up a new user:
 
-1. On your iPhone or iPad, open Settings and tap **Export CapReel Config**. The button stays blue while it works and the share sheet opens: pick AirDrop and the other device. A line under the buttons then says "AirDrop to another device."
+1. On your iPhone or iPad, open Settings and tap **Export File**. The button stays blue while it works and the share sheet opens: pick AirDrop and the other device. A line under the buttons then says "AirDrop to another device."
 2. On the new iPhone or iPad, tap **Accept**. The file lands in Files > Downloads (it is also at the top of Recents).
 3. Open the kiosk link in Safari, tap **Share**, then **Add to Home Screen**, and open the kiosk from that icon.
-4. Open Settings (the gear), scroll to the bottom, tap **Load CapReel Config** and pick the file. Everything loads and the page reloads with a checklist.
+4. Open Settings (the gear), scroll to the bottom, tap **Import File** and pick the file. Everything loads and the page reloads with a checklist.
 5. Delete the file from Files afterwards: it is about the size of all the videos.
 
-- **Export CapReel Config** (on the device that has the videos) changes nothing; it opens the share sheet (on a computer, a download) with **CapReel Config**: one `.mvkiosk` file with the settings (category names and order, Restricted, Under Development and Hidden, payload names and descriptions) and every category's videos with their titles, descriptions, order and thumbnails. Under **Big library? Send it in parts instead** are the same contents as separate files: one **Settings** file (`.json`) and one file per category (`.mvkiosk`), for a big library or to resend one category. Videos are copied byte for byte, never re-encoded. A summary line under the button shows what the file holds and its size; each part file has its own **Share** (or **Download**) button.
-- **Load CapReel Config** (on the new device): tap it and pick the CapReel Config file, or the Settings file and category files together. It adds the settings, then the videos. Videos already on the device aren't stored twice, nothing is deleted, and a file that arrived cut short is refused with a message. It saves right away, the page reloads, and a **New device checklist** shows what came across (✓) and any category files still to import (○).
+- **Export File** (on the device that has the videos) changes nothing; it opens the share sheet (on a computer, a download) with **CapReel Config**: one `.mvkiosk` file with the settings (category names and order, Restricted, Under Development and Hidden, payload names and descriptions) and every category's videos with their titles, descriptions, order and thumbnails. Under **Big library? Send it in parts instead** are the same contents as separate files: one **Settings** file (`.json`) and one file per category (`.mvkiosk`), for a big library or to resend one category. Videos are copied byte for byte, never re-encoded. A summary line under the button shows what the file holds and its size; each part file has its own **Share** (or **Download**) button.
+- **Import File** (on the new device): tap it and pick the CapReel Config file, or the Settings file and category files together. It adds the settings, then the videos. Videos already on the device aren't stored twice, nothing is deleted, and a file that arrived cut short is refused with a message. It saves right away, the page reloads, and a **New device checklist** shows what came across (✓) and any category files still to import (○).
 - **Home Screen only:** on iPhone and iPad, loading from a Safari tab is refused with steps to add the kiosk to the Home Screen first, because a Safari tab keeps its own storage and the videos would not show up in the Home Screen app.
 - **Space check:** before loading, the file's size is compared with the space free for the app. If it won't fit, nothing is loaded and the message says how much is needed.
 - iPhone to iPad and iPad to iPhone work the same way; the layout adapts on load.

@@ -1078,7 +1078,7 @@
     body.append(el("h4", {}, "Hidden videos"),
       el("p", { class: "s-hint" }, hiddenVids.length
         ? "These videos are in the Hidden category: kept on this device but not shown on Home. Tap Open, pick a category and tap Save to bring one back."
-        : "No hidden videos. A video put in the Hidden category on its video screen is listed here."),
+        : "No hidden videos."),
       el("div", { class: "hid-list" }, ...hiddenVids.map((v) => el("div", { class: "hid-row" },
         el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
         el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
@@ -1247,7 +1247,7 @@
       catch (e) {
         // NotAllowedError: the share sheet must open straight from a tap, and this one came too late (the file took a
         // while to prepare). It is ready now, so the next tap opens it at once.
-        note.textContent = e && e.name === "AbortError" ? "" : e && e.name === "NotAllowedError" ? `Ready. Tap Export ${CONFIG} again to share it.`
+        note.textContent = e && e.name === "AbortError" ? "" : e && e.name === "NotAllowedError" ? `Ready. Tap Export File again to share it.`
           : `Could not share: ${e && e.message ? e.message : e}`;
       }
       return;
@@ -1430,7 +1430,7 @@
     showChecklist(note, [
       { s: "bad", text: `Not loaded: this is a Safari tab. A Safari tab keeps its own storage, so a ${CONFIG} loaded here would not show up in the ${CFG.title} app.` },
       { s: "todo", text: "In Safari, tap Share (or \u22ef), then Add to Home Screen." },
-      { s: "todo", text: `Open ${CFG.title} from its new Home Screen icon and tap Load ${CONFIG} there.` }], `Open ${CFG.title} from the Home Screen first`);
+      { s: "todo", text: `Open ${CFG.title} from its new Home Screen icon and tap Import File there.` }], `Open ${CFG.title} from the Home Screen first`);
   }
   // Bytes this app can still store, or null when the browser can't say.
   async function freeSpace() {
@@ -1440,7 +1440,7 @@
       return quota ? Math.max(0, quota - usage) : null;
     } catch { return null; }
   }
-  // The file picker behind Load CapReel Config (the config file or its separate parts); chosen files go to importFiles.
+  // The file picker behind Import File (the config file or its separate parts); chosen files go to importFiles.
   function configPicker(note, busy) {
     const pick = el("input", { type: "file", multiple: "", hidden: "" });
     pick.addEventListener("change", async () => {
@@ -1464,7 +1464,7 @@
     const note = el("div", { class: "bk-note", id: "bkNote", role: "status" });
     const list = el("div", { class: "bk-list" });
     const verb = touch ? "Share" : "Download";
-    const exportBtn = el("button", { type: "button", class: "bk-btn" }, `Export ${CONFIG}`);
+    const exportBtn = el("button", { type: "button", class: "bk-btn" }, "Export File");
     // Export goes straight to the share sheet (AirDrop) or, on a computer, a download. iPhone and iPad
     // only open the share sheet straight from a tap, so the file is prepared as soon as Settings opens; by the time
     // Export is tapped it is ready and shared at once. The summary line below says what it holds.
@@ -1486,8 +1486,8 @@
           el("button", { type: "button", class: "bk-btn bk-all", onclick: () => sendFiles(all, note) }, `${verb} all ${all.length} files (${fmtBytes(total)})`)));
     }
     const after = () => touch
-      ? `On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Load ${CONFIG} and pick that one file.`
-      : `On the new device, open ${CFG.title}, tap Load ${CONFIG} and pick that one file.`;
+      ? `On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Import File and pick that one file.`
+      : `On the new device, open ${CFG.title}, tap Import File and pick that one file.`;
     // While Export runs (preparing, then the share sheet open) the button stays solid blue; when it is done, one line
     // under the buttons says what to do next.
     const nextLine = el("div", { class: "bk-next", role: "status" });
@@ -1507,29 +1507,34 @@
         .catch((e) => { note.textContent = `Could not make the ${CONFIG}: ${e && e.message ? e.message : e}`; })
         .finally(done);
     });
-    // Load: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
-    const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, `Load ${CONFIG}`);
+    // Import: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
+    const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, "Import File");
     const pick = configPicker(note, (b) => { importBtn.disabled = exportBtn.disabled = b; });
     importBtn.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(note); });
     // Kept at the very bottom of Settings, below a dividing line. Under the buttons, what each one does, step by step,
     // so nobody taps one without knowing what will happen.
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
-    return [el("hr", { class: "s-divider" }), el("h4", {}, `${CONFIG}: copy this set-up to another iPhone or iPad`),
-      el("div", { class: "bk-actions" }, importBtn, exportBtn, pick), nextLine,
-      // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
-      el("div", { class: "bk-find-hint" }, `Loading a ${CONFIG} sent to this ${DEVICE}? Tap Load, then look in Downloads (or Recents) for the ${CONFIG} file.`),
-      steps(`Load ${CONFIG}`, [
-        `Use it on the new ${DEVICE}, in ${CFG.title} opened from its Home Screen icon (not a Safari tab).`,
-        `Opens Choose File. Pick the ${CONFIG} file from any folder (AirDropped files are in Downloads, or at the top of Recents). You can also pick the Settings file and category files together.`,
-        "Checks first that there is room for it, and loads nothing if there isn't.",
-        "Adds the categories, names, Restricted, Under Development and Hidden settings, then each category's videos with their titles, descriptions, order and thumbnails.",
-        `Videos already on this ${DEVICE} are not stored twice, and nothing on it is deleted.`,
-        "Saves right away (Save and Cancel below don't undo it), then shows a checklist of what came across and anything still to import."]),
-      steps(`Export ${CONFIG}`, [
-        `Changes nothing on this ${DEVICE}. It only makes copies.`,
-        `Makes one ${CONFIG} file (settings and all videos) and ${touch ? "opens the share sheet: pick AirDrop and the other device" : "downloads it"}. A line below it then shows what it holds. For a big library, it can be sent in parts instead.`,
-        "Videos are copied unchanged, so the file is about the size of the videos themselves. Delete it from Files once it is loaded."]),
+    const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
+    return [el("hr", { class: "s-divider" }), el("h4", {}, "Capabilities Reel Config File"),
+      el("div", { class: "bk-actions" },
+        action(exportBtn, "Export and share via AirDrop to a new device"),
+        // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
+        action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), nextLine,
+      el("div", { class: "bk-what-h bk-about" }, "Notes about:"),
+      steps(`Loading ${CONFIG} File`, [
+        "System checks there is room for file; if not, nothing loads.",
+        "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
+        "Saves immediately, displays what has imported and anything left to import."]),
+      steps(`Exporting ${CONFIG} File`, [
+        "Changes nothing on this device.",
+        `Creates one ${CONFIG} file with all video files and related settings.`,
+        "When ready, option to Share is opened.",
+        "Choose AirDrop to the new device.",
+        "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
+        "Videos are copied unchanged.",
+        `${CONFIG} file is the size of all videos, so delete after it is transferred.`,
+        `If you save the exported config file to your own device, open Files, find the ${CONFIG} file under Recents or where you saved it, press and hold file, tap Delete.`]),
       list, note];
   }
   function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
