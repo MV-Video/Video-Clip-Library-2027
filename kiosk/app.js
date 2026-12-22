@@ -1452,7 +1452,7 @@
     return pick;
   }
 
-  // The after-import checklist, shown under the Backup buttons.
+  // The after-import checklist, shown under Import File.
   function showChecklist(note, items, heading) {
     const mark = { ok: "\u2713", todo: "\u25cb", bad: "\u2717" };
     note.replaceChildren(el("div", { class: "bk-check-h" }, heading || "New device checklist"),
@@ -1487,7 +1487,9 @@
   }
   // The Backup part of Settings.
   function backupSection() {
-    const note = el("div", { class: "bk-note", id: "bkNote", role: "status" });
+    // Each section has its own message line: export messages sit under the export notes, import ones under Import File.
+    const note = el("div", { class: "bk-note", role: "status" });
+    const importNote = el("div", { class: "bk-note", id: "bkNote", role: "status" });
     const list = el("div", { class: "bk-list" });
     const verb = touch ? "Share" : "Download";
     const exportBtn = el("button", { type: "button", class: "bk-btn" }, "Export File");
@@ -1515,7 +1517,7 @@
       ? `On the new ${DEVICE === "iPad" ? "iPhone or iPad" : "iPad or iPhone"}, open ${CFG.title} from its Home Screen icon, tap Import File and pick that one file.`
       : `On the new device, open ${CFG.title}, tap Import File and pick that one file.`;
     // While Export runs (preparing, then the share sheet open) the button stays solid blue; when it is done, one line
-    // under the buttons says what to do next.
+    // under the button says what to do next.
     const nextLine = el("div", { class: "bk-next", role: "status" });
     const share = (r) => {
       showList(r); note.textContent = after();
@@ -1535,16 +1537,26 @@
     });
     // Import: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
     const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, "Import File");
-    const pick = configPicker(note, (b) => { importBtn.disabled = exportBtn.disabled = b; });
-    importBtn.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(note); });
-    // Kept at the very bottom of Settings, below a dividing line. Under the buttons, what each one does, step by step,
-    // so nobody taps one without knowing what will happen.
+    const pick = configPicker(importNote, (b) => { importBtn.disabled = exportBtn.disabled = b; });
+    importBtn.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(importNote); });
+    // Kept at the bottom of Settings: importing first, then sharing, each below a dividing line. Under each button,
+    // what it does, step by step, so nobody taps one without knowing what will happen.
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
     const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
     return [el("hr", { class: "s-divider" }),
+      el("h4", {}, "Import Videos and Settings"),
+      el("div", { class: "bk-actions" },
+        // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
+        action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), importNote,
+      steps("Notes about importing Capabilities Config File", [
+        "System checks there is room for file; if not, nothing loads.",
+        "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
+        "Saves immediately, displays what has imported and anything left to import."]),
+      el("hr", { class: "s-divider" }),
       // First, how someone with a new device gets the app itself; the config file below then brings the videos.
       el("h4", {}, "Share videos and all settings to a new device"),
+      el("div", { class: "link-label" }, "Share link:"),
       linkRow(),
       el("ul", { class: "s-hint s-bullets" },
         el("li", {}, "Share the above link to a user with new device"),
@@ -1553,17 +1565,9 @@
             el("li", {}, "Open the URL link"),
             el("li", {}, "Share"),
             el("li", {}, "Add to Home Screen", el("br"), "(Be sure to Open as WebApp with green button on)")))),
-      el("h4", {}, "Capabilities Reel Config File"),
-      el("div", { class: "bk-actions" },
-        action(exportBtn, "Export and share via AirDrop to a new device"),
-        // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
-        action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), nextLine,
-      el("div", { class: "bk-what-h bk-about" }, "Notes about:"),
-      steps(`Loading ${CONFIG} File`, [
-        "System checks there is room for file; if not, nothing loads.",
-        "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
-        "Saves immediately, displays what has imported and anything left to import."]),
-      steps(`Exporting ${CONFIG} File`, [
+      el("h4", {}, "Share Capabilities Reel Config File"),
+      el("div", { class: "bk-actions" }, action(exportBtn, "Export and share via AirDrop to a new device")), nextLine,
+      steps("Notes about exporting Capabilities Config File", [
         "Changes nothing on this device.",
         `Creates one ${CONFIG} file with all video files and related settings.`,
         "When ready, option to Share is opened.",
@@ -1651,7 +1655,7 @@
     try { imported = JSON.parse(sessionStorage.getItem("kioskImportList")); } catch {}
     if (Array.isArray(imported)) {
       sessionStorage.removeItem("kioskImportList"); openSettings();
-      const n = $("#bkNote"); if (n) { showChecklist(n, imported); n.scrollIntoView({ block: "nearest" }); }
+      const n = $("#bkNote"); if (n) { showChecklist(n, imported); n.scrollIntoView({ block: "center" }); }
     }
     repairThumbs();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
