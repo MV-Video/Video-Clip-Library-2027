@@ -1585,7 +1585,7 @@
       el("p", { class: "s-hint" }, "Send above link to a user or new device."),
       el("div", { class: "step-title" }, "Step 2: Send directions to setup on new device"),
       directionsRow(),
-      el("div", { class: "step-title" }, "Step 3: Share videos and settings in Capabilities Config File"),
+      el("div", { class: "step-title" }, "Step 3: Share video and settings via Capabilities Config File"),
       el("div", { class: "bk-actions" }, action(exportBtn, "Export and share via AirDrop to a new device")), nextLine,
       steps("Notes about exporting Capabilities Config File", [
         "Changes nothing on this device.",
@@ -1598,9 +1598,10 @@
       list, note,
       el("hr", { class: "s-divider" }),
       el("h4", {}, "Setup videos and settings ON new device"),
+      el("p", { class: "s-lead" }, "After WebApp is setup and Capabilities Config File is received on device, import File into WebApp:"),
       el("div", { class: "bk-actions" },
         // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
-        action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), importNote,
+        action(importBtn, `Look in Downloads or Recents for the ${CONFIG} File.`), pick), importNote,
       steps("Notes about importing Capabilities Config File", [
         "System checks there is room for file; if not, nothing loads.",
         "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
