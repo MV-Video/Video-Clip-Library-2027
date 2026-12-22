@@ -1026,14 +1026,13 @@
     const body = $("#settingsBody"); body.replaceChildren();
     body.append(el("h4", {}, "Categories"),
       el("ul", { class: "s-hint s-bullets" },
-        ...["Indicate the Category Titles for the Home Screen.",
-            "Category Titles will be selectable in a List when adding a Video.",
-            "Videos and their attributes can be changed on each device.",
+        ...["Indicate the Category Titles for the Home Screen below.",
+            "When adding or modifying a Video, the Category Titles will all appear on a selectable list.",
+            "Videos and their settings are changed on each device without it affecting other devices.",
             "Videos flagged as Restricted are inaccessible from Home Screen until unchecked.",
             "Videos flagged as Under Development will still play.",
-            "Videos flagged Restricted will not play.",
             "Hiding a Category and its associated Videos does not delete the Videos.",
-            "Deleting a Category does not delete its videos, they are set to Hidden.",
+            "Deleting a Category changes all associated Videos to be Hidden.",
             "Hidden Videos can be reclassified into different Categories.",
             "Best practice is to keep videos to under 30 seconds."].map((t) => el("li", {}, t))));
     // A title over each column of checkboxes: Restricted (red), Under Development (green), Hide (blue), Delete (red outline).
@@ -1571,8 +1570,7 @@
         "Choose AirDrop to the new device.",
         "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
         "Videos are copied unchanged.",
-        `${CONFIG} file is the size of all videos, so if you save it locally, delete after transfer.`,
-        `If you save the exported config file to your own device, open Files, find the ${CONFIG} file under Recents or where you saved it, press and hold file, tap Delete.`]),
+        `${CONFIG} file is the size of all videos. If you save it to your own device, delete it after transfer: open Files, find it under Recents or where you saved it, press and hold the file, then tap Delete.`]),
       list, note];
   }
   function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
