@@ -366,7 +366,8 @@
   #settingsDlg .s-hint { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
   #settingsDlg .s-bullets { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
   #settingsDlg .s-bullets li + li { margin-top: 2px; }
-  .bk-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 10px; }
+  .bk-actions { display: flex; flex-wrap: wrap; gap: 14px 24px; margin: 4px 0 12px; }
+  .bk-action { flex: 1 1 260px; min-width: 0; }
   /* CapReel Config buttons: all the same neutral look (clearly tappable, not coloured); blue only while pressed. */
   .bk-btn, .bk-row .bk-send { background: var(--panel-2); border: 1.5px solid var(--muted); color: var(--text); border-radius: 12px; padding: 11px 18px; font-size: 16px; font-weight: 600; }
   .bk-btn:active, .bk-row .bk-send:active { background: var(--accent); border-color: var(--accent); color: #0b1220; }
@@ -375,7 +376,8 @@
   .bk-next { color: var(--danger); font-size: 16px; font-weight: 600; margin: 0 0 10px; }
   .bk-next:empty { display: none; }
   .bk-next .bk-find { display: block; color: var(--muted); font-weight: 400; font-size: 15px; margin-top: 2px; }
-  .bk-find-hint { color: var(--muted); font-size: 15px; margin: 0 0 10px; line-height: 1.4; }
+  .bk-hint { color: var(--muted); font-size: 15px; margin-top: 6px; line-height: 1.4; }
+  .bk-about { margin-top: 14px; }
   .bk-list { display: flex; flex-direction: column; }
   .bk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--panel-2); }
   .bk-row .bk-name { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
