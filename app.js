@@ -1459,6 +1459,27 @@
   }
 
   let exportBuild = null;     // the CapReel Config being prepared for Export; cleared each time Settings opens
+  // This app's own web address, as text that can be selected, with Copy and (where the device has a share sheet) Share.
+  function linkRow() {
+    const url = new URL("./", location.href).href;
+    const text = el("span", { class: "link-url" }, url);
+    const said = el("span", { class: "link-said", role: "status" });
+    const copy = el("button", { type: "button", class: "bk-btn" }, "Copy");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(url); said.textContent = "Link copied."; }
+      catch {
+        // Copying isn't allowed here: select the address, so it can be copied by hand.
+        getSelection().selectAllChildren(text); said.textContent = "Press and hold the selected link, then tap Copy.";
+      }
+    });
+    const share = navigator.share ? el("button", { type: "button", class: "bk-btn" }, "Share") : null;
+    if (share) share.addEventListener("click", async () => {
+      said.textContent = "";
+      try { await navigator.share({ title: CFG.title, url }); }
+      catch (e) { if (!e || e.name !== "AbortError") said.textContent = "Could not open Share. Tap Copy instead."; }
+    });
+    return el("div", { class: "link-row" }, text, copy, share, said);
+  }
   // The Backup part of Settings.
   function backupSection() {
     const note = el("div", { class: "bk-note", id: "bkNote", role: "status" });
@@ -1516,7 +1537,17 @@
     const steps = (title, items) => el("div", { class: "bk-what" }, el("div", { class: "bk-what-h" }, title),
       el("ul", { class: "s-hint s-bullets" }, ...items.map((t) => el("li", {}, t))));
     const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
-    return [el("hr", { class: "s-divider" }), el("h4", {}, "Capabilities Reel Config File"),
+    return [el("hr", { class: "s-divider" }),
+      // First, how someone with a new device gets the app itself; the config file below then brings the videos.
+      el("h4", {}, "Share videos and their settings to other devices"),
+      linkRow(),
+      el("ul", { class: "s-hint s-bullets" },
+        el("li", {}, "Share link to User with new Device."),
+        el("li", {}, "User opens link on new Device."),
+        el("li", {}, "Press Share icon."),
+        el("li", {}, "Press Add to Home Screen.", el("br"), "(Be sure to Open as WebApp with green button on)"),
+        el("li", {}, "Press Add.")),
+      el("h4", {}, "Capabilities Reel Config File"),
       el("div", { class: "bk-actions" },
         action(exportBtn, "Export and share via AirDrop to a new device"),
         // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
