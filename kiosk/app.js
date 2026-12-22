@@ -1571,7 +1571,7 @@
         "Choose AirDrop to the new device.",
         "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
         "Videos are copied unchanged.",
-        `${CONFIG} file is the size of all videos, so delete after it is transferred.`,
+        `${CONFIG} file is the size of all videos, so if you save it locally, delete after transfer.`,
         `If you save the exported config file to your own device, open Files, find the ${CONFIG} file under Recents or where you saved it, press and hold file, tap Delete.`]),
       list, note];
   }
