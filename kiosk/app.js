@@ -1518,7 +1518,7 @@
     const action = (btn, text) => el("div", { class: "bk-action" }, btn, el("div", { class: "bk-hint" }, text));
     return [el("hr", { class: "s-divider" }), el("h4", {}, "Capabilities Reel Config File"),
       el("div", { class: "bk-actions" },
-        action(exportBtn, "Export and share via Airdrop to a new device"),
+        action(exportBtn, "Export and share via AirDrop to a new device"),
         // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
         action(importBtn, `Import and look in Downloads (or Recents) for the ${CONFIG} file`), pick), nextLine,
       el("div", { class: "bk-what-h bk-about" }, "Notes about:"),
@@ -1530,8 +1530,8 @@
         "Changes nothing on this device.",
         `Creates one ${CONFIG} file with all video files and related settings.`,
         "When ready, option to Share is opened.",
-        "Choose Airdrop to the new device.",
-        "For a large video library, it may be sent in parts. ~500MB takes <10 seconds.",
+        "Choose AirDrop to the new device.",
+        "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
         "Videos are copied unchanged.",
         `${CONFIG} file is the size of all videos, so delete after it is transferred.`]),
       list, note];
