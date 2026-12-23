@@ -1633,7 +1633,7 @@
       steps("Notes about importing CapReel Config File", [
         "System checks there is room for file; if not, nothing loads.",
         "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
-        "Your existing videos stay. Category settings are replaced by the ones in the file.",
+        "Your existing videos are kept and not overwritten; only new videos are added. Category settings are replaced by the ones in the file.",
         "Saves immediately, displays what has imported and anything left to import."])];
   }
   function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
