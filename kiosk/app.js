@@ -723,8 +723,10 @@
   const dropTypingFocus = () => { if (typingField(document.activeElement)) document.activeElement.blur(); };
   function showDlg(dlg) { dlg.showModal(); dropTypingFocus(); }
   // "Are you sure?" with Yes and No. Resolves true for Yes; No, Escape or a tap outside the buttons is No.
-  function ask(title, text) {
-    const dlg = $("#askDlg");
+  // With labels { no, other, yes }, the buttons say those instead, and the middle one (other) resolves "other".
+  function ask(title, text, labels) {
+    const dlg = $("#askDlg"), { no = "No", other = "", yes = "Yes" } = labels || {};
+    $("#askNo").textContent = no; $("#askOther").textContent = other; $("#askOther").hidden = !other; $("#askYes").textContent = yes;
     $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askText").hidden = !text;
     return new Promise((resolve) => {
       const finish = (yes) => { dlg.removeEventListener("close", onClose); if (dlg.open) dlg.close(); resolve(yes); };
@@ -732,6 +734,7 @@
       dlg.addEventListener("close", onClose);
       $("#askYes").onclick = () => finish(true);
       $("#askNo").onclick = () => finish(false);
+      $("#askOther").onclick = () => finish("other");
       showDlg(dlg);
     });
   }
@@ -1335,7 +1338,9 @@
   }
 
   // Adds a category file's category (when this device doesn't have it) and its videos.
-  async function importCategory(file, head, progress) {
+  // replacing: null to append (videos already here are left alone), or, to overwrite, the ids of every video in the
+  // chosen files: each one this device has is set back to the file's version.
+  async function importCategory(file, head, progress, replacing) {
     const c = head.category || {};
     const secs = CFG.sections || [];
     // Same category: same id, or (for one added in Settings) the same name.
@@ -1360,12 +1365,12 @@
     const inlineId = sec ? (inlineOf(secId) || {}).id : `cus-${c.id}`;
     const okPayload = (pid) => { const p = payload(pid); return p && (p.section || "more") === secId; };
     const counts = {};
-    let ok = 0, same = 0;
+    let ok = 0, same = 0, over = 0;
     for (const [i, v] of head.videos.entries()) {
       progress(`Adding ${c.name || "category"}: video ${i + 1} of ${head.videos.length}…`);
       const { offset, size, payloadName, ...meta } = v;
       const have = videos.find((x) => x.id === meta.id);
-      if (have) {
+      if (have && !replacing) {
         // Already on this device: never added twice, and what is here (its details, place and file) is never replaced.
         // Only a missing file is filled in: a picture-only object whose video is in the import, or a file that was lost.
         if (!meta.noVideo && !(await getBlob(have.id))) {
@@ -1379,26 +1384,27 @@
       let pid = added ? (meta.payloadId === `cus-${c.id}` ? meta.payloadId : inlineId) : okPayload(meta.payloadId) ? meta.payloadId : inlineId;
       if (!pid) pid = (fixedOf(secId)[0] || {}).id;
       if (!pid) continue;
-      if (fixedIds.has(pid) && !meta.hidden && videos.some((x) => x.payloadId === pid && !x.hidden && x.id !== meta.id)) pid = inlineId || pid;
+      if (fixedIds.has(pid) && !meta.hidden && videos.some((x) => x.payloadId === pid && !x.hidden && x.id !== meta.id && !(replacing && replacing.has(x.id)))) pid = inlineId || pid;
       const p = payload(pid);
       const categoryId = p && p.categories.some((k) => k.id === meta.categoryId) ? meta.categoryId : p ? p.categories[0].id : meta.categoryId || "overview";
       let order = meta.order;
       if (pid !== meta.payloadId) {
         const key = `${pid}|${categoryId}`;
-        counts[key] ??= videos.filter((x) => placeKey(x) === key).reduce((m, x) => Math.max(m, Number.isFinite(x.order) ? x.order : 0), 0);
+        counts[key] ??= videos.filter((x) => placeKey(x) === key && x.id !== meta.id).reduce((m, x) => Math.max(m, Number.isFinite(x.order) ? x.order : 0), 0);
         order = ++counts[key];
       }
       const rec = { ...meta, payloadId: pid, categoryId, order, size, imported: Date.now() };
       if (meta.noVideo) {
-        // A picture-only object: just its details.
+        // A picture-only object: just its details. A video this device already has for it is kept.
+        if (hasVideo(have)) { delete rec.noVideo; Object.assign(rec, { type: have.type, size: have.size, duration: have.duration }); }
         const d = await db(); const tx = d.transaction("meta", "readwrite");
         tx.objectStore("meta").put(rec); await done(tx);
       } else await putVideo(rec, file.slice(offset, offset + size, meta.type || "video/mp4"));
-      ok++;
+      if (have) over++; else ok++;
       videos = await allMeta();
     }
     return `${c.name || "Category"}: ${added ? "category added, " : ""}${ok} video${ok === 1 ? "" : "s"} added` +
-      (same ? `, ${same} already on this ${DEVICE} and left unchanged` : "") + ".";
+      (over ? `, ${over} overwritten` : "") + (same ? `, ${same} already on this ${DEVICE} and left unchanged` : "") + ".";
   }
 
   // Imports the chosen files and leaves a checklist of what came across (✓) and what is still to do (○ or ✗).
@@ -1423,15 +1429,17 @@
       try { read.push({ f, ...(await readBackup(f)) }); }
       catch (e) { badItem(`${f.name}: not imported, ${e && e.message ? e.message : e}.`); }
     }
-    // Something is on this device already: say what, and import only after a Yes.
-    if (read.length && !(await okToImport(read.some((r) => r.kind !== "category")))) {
+    // Something is on this device already: say what, and import only as the user chooses.
+    const ids = new Set(read.flatMap((r) => (r.kind === "all" ? r.head.categories : r.kind === "category" ? [r.head] : []).flatMap((x) => x.videos.map((v) => v.id))));
+    const how = read.length ? await howToImport(read.some((r) => r.kind !== "category"), ids) : "append";
+    if (!how) {
       note.textContent = "Import canceled. Nothing was changed.";
       return;
     }
     const rank = { all: 0, settings: 1, category: 2 };
     read.sort((a, b) => rank[a.kind] - rank[b.kind]);
     const addCategory = async (r, head) => {
-      okItem(await importCategory(r.f, head, (t) => { note.textContent = t; }));
+      okItem(await importCategory(r.f, head, (t) => { note.textContent = t; }, how === "overwrite" ? ids : null));
       got.add((head.category || {}).id); changed = true;
     };
     for (const r of read) {
@@ -1466,15 +1474,24 @@
       try { return filled(JSON.parse(localStorage.getItem(k))); } catch { return false; }
     });
   }
-  // The warning before an import onto a device that already has videos or settings. True to go ahead; a device with
-  // neither isn't asked. withSettings: the import also replaces this device's category settings.
-  async function okToImport(withSettings) {
+  // The warning before an import onto a device that already has videos or settings. Resolves "append", "overwrite", or
+  // null to cancel; a device with neither isn't asked. withSettings: the import also replaces this device's category
+  // settings. ids: the videos in the chosen files.
+  async function howToImport(withSettings, ids) {
     const n = videos.length, hid = videos.filter((v) => v.hidden).length, own = hasOwnSettings();
-    if (!n && !(own && withSettings)) return true;
+    if (!n && !(own && withSettings)) return "append";
     const has = n ? `${n} existing video${n === 1 ? "" : "s"}${hid ? ` (${hid} hidden)` : ""}${own ? " and its own settings" : ""}` : "its own settings";
-    return ask(`This ${DEVICE} already has ${has}`,
-      (n ? "Existing videos will be kept and not added twice. " : "") +
-      (withSettings ? "Category settings will be replaced by the ones in the file. " : "") + "Do you still want to import?");
+    const title = `This ${DEVICE} already has ${has}`, replaced = "Category settings will be replaced by the ones in the file.";
+    const both = videos.filter((v) => ids.has(v.id)).length;
+    // Append and Overwrite only differ when a video is on this device and in the file.
+    if (!both) return (await ask(title, (n && ids.size ? "None of them are in the file, so they will all be kept. " : "") + (withSettings ? `${replaced} ` : "") + "Do you still want to import?")) ? "append" : null;
+    const which = both < n ? `${both} of them ${both === 1 ? "is" : "are"}` : n === 1 ? "It is" : "All of them are", them = both === 1 ? "it" : "them";
+    const pick = await ask(title, `${which} also in the file.\n\n` +
+      `Append: keep ${them} as ${both === 1 ? "it is" : "they are"} and add only new videos.\n\n` +
+      `Overwrite: replace ${them} with the file's version and add new videos. Changes made to ${them} on this ${DEVICE} are lost.` +
+      (both < n ? " Your other videos are kept." : "") +
+      (withSettings ? `\n\nEither way, ${replaced[0].toLowerCase()}${replaced.slice(1)}` : ""), { no: "Cancel", other: "Append", yes: "Overwrite" });
+    return pick === "other" ? "append" : pick ? "overwrite" : null;
   }
   // iPhone and iPad: true only in the app opened from its Home Screen icon. Other devices have no separate app.
   function inHomeScreenApp() {
@@ -1633,7 +1650,7 @@
       steps("Notes about importing CapReel Config File", [
         "System checks there is room for file; if not, nothing loads.",
         "Adds Categories, Titles, Descriptions, Thumbnails, and all video object settings.",
-        "Your existing videos are kept and not overwritten; only new videos are added. Category settings are replaced by the ones in the file.",
+        "If this device already has videos from the file, choose Append to keep them as they are and add only new videos, or Overwrite to replace them with the file's version. Category settings are replaced by the ones in the file.",
         "Saves immediately, displays what has imported and anything left to import."])];
   }
   function fmtBytes(b) { return b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : fmtSize(b); }
