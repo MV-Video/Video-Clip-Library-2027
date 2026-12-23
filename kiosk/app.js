@@ -1183,7 +1183,7 @@
   // thumbnails and the video files themselves, byte for byte, never re-encoded). One file per category keeps each file
   // small enough to AirDrop, and a failed transfer means sending that one category again.
   // Import backup reads either kind: a settings file applies its settings; a category file adds the category (if this
-  // device does not have it) and its videos. A video that is already on this device (same video) is not stored twice.
+  // device does not have it) and its videos. A video that is already on this device (same id) is left exactly as it is here.
   //
   // Everything in one file (.mvkiosk, the easiest way to set up a new device): the same layout as a category file, but
   // its header (kind "mv-kiosk-all") holds the settings and every category with its videos, and the video bytes of all
@@ -1365,6 +1365,17 @@
       progress(`Adding ${c.name || "category"}: video ${i + 1} of ${head.videos.length}…`);
       const { offset, size, payloadName, ...meta } = v;
       const have = videos.find((x) => x.id === meta.id);
+      if (have) {
+        // Already on this device: never added twice, and what is here (its details, place and file) is never replaced.
+        // Only a missing file is filled in: a picture-only object whose video is in the import, or a file that was lost.
+        if (!meta.noVideo && !(await getBlob(have.id))) {
+          const { noVideo, ...mine } = have;
+          await putVideo({ ...mine, type: meta.type, size, duration: meta.duration }, file.slice(offset, offset + size, meta.type || "video/mp4"));
+          videos = await allMeta();
+          ok++;
+        } else same++;
+        continue;
+      }
       let pid = added ? (meta.payloadId === `cus-${c.id}` ? meta.payloadId : inlineId) : okPayload(meta.payloadId) ? meta.payloadId : inlineId;
       if (!pid) pid = (fixedOf(secId)[0] || {}).id;
       if (!pid) continue;
@@ -1378,24 +1389,16 @@
         order = ++counts[key];
       }
       const rec = { ...meta, payloadId: pid, categoryId, order, size, imported: Date.now() };
-      // Already on this device (the same video, same size): its details are updated, the file is not stored again.
-      const blob = have && (await getBlob(meta.id));
       if (meta.noVideo) {
-        // A picture-only object: just its details. A video this device already has for it is kept.
+        // A picture-only object: just its details.
         const d = await db(); const tx = d.transaction("meta", "readwrite");
-        tx.objectStore("meta").put(have && hasVideo(have) ? { ...rec, ...have } : have ? { ...have, ...rec, payloadId: have.payloadId, categoryId: have.categoryId, order: have.order } : rec);
-        await done(tx); if (have) same++; else ok++;
-      } else if (blob && blob.size === size) {
-        const d = await db(); const tx = d.transaction("meta", "readwrite"); tx.objectStore("meta").put({ ...have, ...rec, payloadId: have.payloadId, categoryId: have.categoryId, order: have.order }); await done(tx);
-        same++;
-      } else {
-        await putVideo(rec, file.slice(offset, offset + size, meta.type || "video/mp4"));
-        ok++;
-      }
+        tx.objectStore("meta").put(rec); await done(tx);
+      } else await putVideo(rec, file.slice(offset, offset + size, meta.type || "video/mp4"));
+      ok++;
       videos = await allMeta();
     }
     return `${c.name || "Category"}: ${added ? "category added, " : ""}${ok} video${ok === 1 ? "" : "s"} added` +
-      (same ? `, ${same} already on this ${DEVICE}` : "") + ".";
+      (same ? `, ${same} already on this ${DEVICE} and left unchanged` : "") + ".";
   }
 
   // Imports the chosen files and leaves a checklist of what came across (✓) and what is still to do (○ or ✗).
@@ -1588,7 +1591,7 @@
       el("p", { class: "s-hint" }, "Send above link to a user or new device."),
       el("div", { class: "step-title" }, "Step 2: Send directions to setup on new device"),
       directionsRow(),
-      el("div", { class: "step-title" }, "Step 3: Share video and settings via CapReel Config File"),
+      el("div", { class: "step-title" }, "Step 3: Share all videos and settings in the CapReel Config File"),
       el("div", { class: "bk-actions" }, action(exportBtn, "Export and share via AirDrop to a new device")), nextLine,
       steps("Notes about exporting CapReel Config File", [
         "Changes nothing on this device.",
