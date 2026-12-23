@@ -1515,7 +1515,7 @@
   function directionsRow() {
     const steps = [["On new iPhone or iPad, open received URL link"], ["Share"], ["Add to Home Screen", "(Open as WebApp with green button ON)"],
       ["Set up your own videos and settings"],
-      ["OR coordinate with an existing user or access Google Drive to import videos and settings from a CapReel Config file."],
+      ["OR coordinate with an existing user or access Google Drive to import videos and settings from a CapReel Config File."],
       ["Open the CapReel WebApp on your device"], ["Open Settings"], ["Scroll to bottom to Import File"]];
     const box = el("ul", { class: "s-hint s-bullets dir-box" },
       ...steps.map(([step, more]) => el("li", {}, step, more ? el("br") : null, more)));
@@ -1559,7 +1559,7 @@
       showList(r); note.textContent = after();
       return sendFiles([r.all.file], note).then(() => {
         if (touch && !/^(Ready|Could not)/.test(note.textContent))
-          nextLine.replaceChildren("AirDrop to another device.", el("span", { class: "bk-find" }, ` On that device, look in Files > Downloads (or Recents) for the ${CONFIG} file.`));
+          nextLine.replaceChildren("AirDrop to another device.", el("span", { class: "bk-find" }, ` On that device, look in Files > Downloads (or Recents) for the ${CONFIG} File.`));
       });
     };
     exportBtn.addEventListener("click", () => {
@@ -1571,7 +1571,7 @@
         .catch((e) => { note.textContent = `Could not make the ${CONFIG}: ${e && e.message ? e.message : e}`; })
         .finally(done);
     });
-    // Import: pick the CapReel Config file (or the Settings file and category files) and it's all imported.
+    // Import: pick the CapReel Config File (or the Settings file and category files) and it's all imported.
     const importBtn = el("button", { type: "button", class: "bk-btn bk-setup" }, "Import File");
     const pick = configPicker(importNote, (b) => { importBtn.disabled = exportBtn.disabled = b; });
     importBtn.addEventListener("click", () => { if (inHomeScreenApp()) pick.click(); else showHomeScreenFirst(importNote); });
@@ -1592,16 +1592,16 @@
       el("div", { class: "bk-actions" }, action(exportBtn, "Export and share via AirDrop to a new device")), nextLine,
       steps("Notes about exporting CapReel Config File", [
         "Changes nothing on this device.",
-        `Creates one ${CONFIG} file with all video files and related settings.`,
+        `Creates one ${CONFIG} File with all video files and related settings.`,
         "When ready, option to Share is opened.",
         "Choose AirDrop to the new device.",
         "For a large video library, it may be sent in parts. ~500MB takes <30 seconds.",
         "Videos are copied unchanged.",
-        `${CONFIG} file is the size of all videos. If you save it to your own device, delete it after transfer: open Files, find it under Recents or where you saved it, press and hold the file, then tap Delete.`]),
+        `${CONFIG} File is the size of all videos. If you save it to your own device, delete it after transfer: open Files, find it under Recents or where you saved it, press and hold the file, then tap Delete.`]),
       list, note,
       el("hr", { class: "s-divider" }),
       el("h4", {}, "Setup videos and settings ON new device"),
-      el("p", { class: "s-lead" }, "After WebApp is setup and CapReel Config File is received on device, import File into WebApp:"),
+      el("p", { class: "s-lead" }, "After WebApp is setup and the CapReel Config File is received on the new device, import the CapReel Config File into the WebApp."),
       el("div", { class: "bk-actions" },
         // Where an AirDropped config lands, so nobody has to hunt for it when the file picker opens.
         action(importBtn, `Look in Downloads or Recents for the ${CONFIG} File.`), pick), importNote,
