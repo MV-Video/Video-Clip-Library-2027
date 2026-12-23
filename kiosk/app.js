@@ -1423,6 +1423,11 @@
       try { read.push({ f, ...(await readBackup(f)) }); }
       catch (e) { badItem(`${f.name}: not imported, ${e && e.message ? e.message : e}.`); }
     }
+    // Something is on this device already: say what, and import only after a Yes.
+    if (read.length && !(await okToImport(read.some((r) => r.kind !== "category")))) {
+      note.textContent = "Import canceled. Nothing was changed.";
+      return;
+    }
     const rank = { all: 0, settings: 1, category: 2 };
     read.sort((a, b) => rank[a.kind] - rank[b.kind]);
     const addCategory = async (r, head) => {
@@ -1453,6 +1458,23 @@
       draft = null;
       setTimeout(() => location.reload(), 1200);
     }
+  }
+  // Settings changed on this device: any saved category or name setting that isn't empty.
+  function hasOwnSettings() {
+    const filled = (x) => (x && typeof x === "object" ? Object.values(x).some(filled) : x !== false && x != null);
+    return [CUSTOM_KEY, HIDDEN_KEY, DELETED_KEY, SEC_KEY, RESTR_KEY, DEV_KEY, NAMES_KEY, DESC_KEY].some((k) => {
+      try { return filled(JSON.parse(localStorage.getItem(k))); } catch { return false; }
+    });
+  }
+  // The warning before an import onto a device that already has videos or settings. True to go ahead; a device with
+  // neither isn't asked. withSettings: the import also replaces this device's category settings.
+  async function okToImport(withSettings) {
+    const n = videos.length, hid = videos.filter((v) => v.hidden).length, own = hasOwnSettings();
+    if (!n && !(own && withSettings)) return true;
+    const has = n ? `${n} existing video${n === 1 ? "" : "s"}${hid ? ` (${hid} hidden)` : ""}${own ? " and its own settings" : ""}` : "its own settings";
+    return ask(`This ${DEVICE} already has ${has}`,
+      (n ? "Existing videos will be kept and not added twice. " : "") +
+      (withSettings ? "Category settings will be replaced by the ones in the file. " : "") + "Do you still want to import?");
   }
   // iPhone and iPad: true only in the app opened from its Home Screen icon. Other devices have no separate app.
   function inHomeScreenApp() {
