@@ -701,7 +701,7 @@
           id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
           payloadId: pid, categoryId: cid,
           title: (files.length === 1 && customTitle) || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
-          type: f.type || "video/mp4", size: f.size, duration, thumb, firstFrame: !!thumb, added: Date.now(), order: ++nextOrder
+          type: f.type || "video/mp4", size: f.size, fileName: f.name, duration, thumb, firstFrame: !!thumb, added: Date.now(), order: ++nextOrder
         };
         await putVideo(meta, f);
         ok++;
@@ -776,9 +776,10 @@
     entry = v
       ? { v, file: null, title: v.title, description: v.description || "", section, order, show: !v.hidden, del: false,
           titleColor: v.titleColor === "black" ? "black" : "white",
-          thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb }
+          thumb: v.thumb || null, customThumb: !!v.customThumb, firstFrame: !!v.firstFrame && !v.customThumb,
+          picName: v.picName || "", picCamera: !!v.picCamera }
       : { v: null, file: null, title: "", description: "", section, order, show: true, del: false, titleColor: "white",
-          thumb: null, customThumb: false, firstFrame: false, duration: 0, slot: anyCat ? null : homeNumber(pid, slot), anyCat };
+          thumb: null, customThumb: false, firstFrame: false, picName: "", picCamera: false, duration: 0, slot: anyCat ? null : homeNumber(pid, slot), anyCat };
     // Where a stored video is now, so Category and Order can tell a move to another category from a change in place.
     if (v) { entry.fromSection = section; entry.fromOrder = order; }
     renderEntry();
@@ -835,27 +836,39 @@
     // Video file: a new entry (or a picture-only object) picks one; a stored video shows its size and length.
     const needsFile = !d.v || !hasVideo(d.v);
     const fileInp = el("input", { type: "file", accept: "video/mp4,video/quicktime,video/*", hidden: "" });
+    // The label says what is attached: "Image file" for an object with only a picture, "Video file" otherwise. Under it,
+    // the file's name. A browser never tells a web app which folder or album a picked file came from, so no location is
+    // shown; the one source this app does know is its own Take photo, whose file has only a made-up name.
+    const fileLbl = el("span", { class: "e-lbl" });
+    const fileName = el("span", { class: "e-info e-fname" });
     const fileInfo = el("span", { class: "e-info" });
     const icon = (path) => { const i = el("span", { "aria-hidden": "true" }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`; return i.firstChild; };
     const fileBtn = el("button", { type: "button", class: "e-big primary" },
       icon(`<rect x="2.5" y="5" width="14" height="14" rx="2.5"/><path d="M16.5 10l5-3v10l-5-3M9.5 9v6M6.5 12h6"/>`), "Add video");
     const showFile = () => {
+      const facts = (size, dur) => [fmtSize(size), fmtDur(dur)].filter(Boolean).join(" · ");
+      const image = needsFile && !d.file && !!d.thumb;
+      fileLbl.textContent = image ? "Image file" : "Video file";
+      // Objects saved before names were kept have none to show.
+      fileName.textContent = d.file ? d.file.name
+        : image ? (d.picCamera ? "Photo taken with the camera" : d.picName || "File name not recorded")
+        : !needsFile ? d.v.fileName || "File name not recorded" : "";
+      fileName.hidden = !fileName.textContent;
       // A stored video being swapped for another one (Change video) shows the new file until Save.
-      if (!needsFile && d.file) fileInfo.textContent = `New video: ${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}. Tap Save to use it.`;
-      else if (!needsFile) fileInfo.textContent = [fmtSize(d.v.size), fmtDur(d.v.duration)].filter(Boolean).join(" · ");
-      else fileInfo.textContent = d.file ? `${d.file.name} · ${[fmtSize(d.file.size), fmtDur(d.duration)].filter(Boolean).join(" · ")}`
-        : d.v ? "No video yet: only a picture is saved." : "No video chosen yet. You can save with only a picture.";
+      if (d.file) fileInfo.textContent = facts(d.file.size, d.duration) + (needsFile ? "" : ". New video: tap Save to use it.");
+      else if (!needsFile) fileInfo.textContent = facts(d.v.size, d.v.duration);
+      else fileInfo.textContent = d.v ? "No video yet: only a picture is saved." : "No video chosen yet. You can save with only a picture.";
     };
     fileBtn.addEventListener("click", () => fileInp.click());
     fileInp.addEventListener("change", async () => {
       const f = fileInp.files[0]; fileInp.value = ""; if (!f) return;
-      d.file = f; fileInfo.textContent = "Reading video…";
+      d.file = f; d.duration = 0; showFile(); fileInfo.textContent = "Reading video…";
       const { duration, thumb } = await probe(f);
       d.duration = duration;
       if (!d.customThumb) { d.thumb = thumb; d.firstFrame = !!thumb; }
       if (!d.title.trim()) { d.title = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "); title.value = d.title; }
       fileBtn.lastChild.textContent = "Choose a different video";
-      showFile(); showPic(); syncChange();
+      showPic(); syncChange();
     });
     // Thumbnail: the video's first frame is used automatically. Change thumbnail picks a picture instead;
     // Use first frame goes back to the video's own.
@@ -886,13 +899,14 @@
       cap.textContent = d.customThumb ? "Thumbnail: your picture"
         : d.thumb ? "Thumbnail: first frame of the video (automatic)"
         : "The video's first frame becomes the thumbnail automatically, or choose a picture now and add the video later.";
+      showFile();
     };
     changePic.setAttribute("aria-haspopup", "menu"); changePic.setAttribute("aria-expanded", "false");
     changePic.addEventListener("click", () => { menu.hidden = !menu.hidden; changePic.setAttribute("aria-expanded", String(!menu.hidden)); });
     for (const inp of [picFile, camFile]) inp.addEventListener("change", async () => {
       const f = inp.files[0]; inp.value = ""; if (!f) return;
       note.textContent = "";
-      try { d.thumb = await imageThumb(f); d.customThumb = true; d.firstFrame = false; showPic(); }
+      try { d.thumb = await imageThumb(f); d.customThumb = true; d.firstFrame = false; d.picName = f.name; d.picCamera = inp === camFile; showPic(); }
       catch (e) { note.textContent = e.message || "That picture could not be used."; }
     });
     const useFirstFrame = async () => {
@@ -902,7 +916,7 @@
       if (!t) { note.textContent = "Could not read the video's first frame."; return; }
       d.thumb = t; d.customThumb = false; d.firstFrame = true; showPic();
     };
-    showFile(); showPic();
+    showPic();
     // A stored video has Change video (pick another file to put in its place, kept on Save) and Delete.
     // Delete asks one question, "Are you sure you want to delete this video?"; Yes removes it from this device's storage
     // right away and closes the entry. Other devices, backup files and the original file in Photos or Files are not touched.
@@ -919,7 +933,7 @@
     body.replaceChildren(
       el("div", { class: "e-top" },
         el("div", { class: "e-pic" }, pic, cap, picFile, camFile),
-        el("div", { class: "e-file" }, el("span", { class: "e-lbl" }, "Video file"), fileInfo, needsFile ? fileBtn : null, fileInp,
+        el("div", { class: "e-file" }, fileLbl, fileName, fileInfo, needsFile ? fileBtn : null, fileInp,
           el("div", { class: "e-menu-wrap" }, changePic, menu))),
       field("Title", title), colorField, field("Category", place), field("Description", desc),
       el("div", { class: "e-row" }, orderField, d.v ? el("div", { class: "e-acts" }, hasVideo(d.v) ? change : null, del) : null),
@@ -983,11 +997,14 @@
         // A video file chosen now: a new object, or a picture-only object getting its video.
         // Or Change video: a stored video's file swapped for the one chosen now, under the same id, title and place.
         const adding = !!d.file;
-        if (adding) { Object.assign(base, { type: d.file.type || "video/mp4", size: d.file.size, duration: d.duration }); delete base.noVideo; }
+        if (adding) { Object.assign(base, { type: d.file.type || "video/mp4", size: d.file.size, fileName: d.file.name, duration: d.duration }); delete base.noVideo; }
         else if (!d.v) Object.assign(base, { size: 0, duration: 0, noVideo: true });
         const fallback = d.v ? d.v.title : d.file ? d.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ") : "Untitled";
         const rec = { ...base, payloadId, categoryId, title: d.title.trim() || fallback, titleColor: d.titleColor, hidden: !d.show,
                       thumb: d.thumb, customThumb: d.customThumb, firstFrame: d.firstFrame };
+        // The name of the picture in use, when the user chose one (not for the video's own first frame).
+        delete rec.picName; delete rec.picCamera;
+        if (d.customThumb && d.picCamera) rec.picCamera = true; else if (d.customThumb && d.picName) rec.picName = d.picName;
         const text = d.description.trim();
         if (text) rec.description = text; else delete rec.description;
         // Moving a video onto an object that already has one (in the same category): that video takes this one's old object.
@@ -1375,7 +1392,7 @@
         // Only a missing file is filled in: a picture-only object whose video is in the import, or a file that was lost.
         if (!meta.noVideo && !(await getBlob(have.id))) {
           const { noVideo, ...mine } = have;
-          await putVideo({ ...mine, type: meta.type, size, duration: meta.duration }, file.slice(offset, offset + size, meta.type || "video/mp4"));
+          await putVideo({ ...mine, type: meta.type, size, fileName: meta.fileName, duration: meta.duration }, file.slice(offset, offset + size, meta.type || "video/mp4"));
           videos = await allMeta();
           ok++;
         } else same++;
@@ -1396,7 +1413,7 @@
       const rec = { ...meta, payloadId: pid, categoryId, order, size, imported: Date.now() };
       if (meta.noVideo) {
         // A picture-only object: just its details. A video this device already has for it is kept.
-        if (hasVideo(have)) { delete rec.noVideo; Object.assign(rec, { type: have.type, size: have.size, duration: have.duration }); }
+        if (hasVideo(have)) { delete rec.noVideo; Object.assign(rec, { type: have.type, size: have.size, fileName: have.fileName, duration: have.duration }); }
         const d = await db(); const tx = d.transaction("meta", "readwrite");
         tx.objectStore("meta").put(rec); await done(tx);
       } else await putVideo(rec, file.slice(offset, offset + size, meta.type || "video/mp4"));
