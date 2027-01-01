@@ -1068,17 +1068,16 @@
 
   function renderSettings() {
     const body = $("#settingsBody"); body.replaceChildren();
-    body.append(el("h4", {}, "Categories"),
+    body.append(el("h4", {}, "Video Categories"),
       el("ul", { class: "s-hint s-bullets" },
-        ...["Indicate the Category Titles for the Home Screen below.",
-            "When adding or modifying a Video, the Category Titles will all appear on a selectable list.",
-            "Videos and their settings are changed on each device without it affecting other devices.",
-            "Videos flagged as Restricted are inaccessible from Home Screen until unchecked.",
-            "Videos flagged as Under Development will still play.",
-            "Hiding a Category and its associated Videos does not delete the Videos.",
-            "Deleting a Category changes all associated Videos to be Hidden.",
-            "Hidden Videos can be reclassified into different Categories.",
-            "Best practice is to keep videos to under 30 seconds."].map((t) => el("li", {}, t))));
+        ...["Indicate the Category Titles to display on the Home Screen",
+            "Category Titles display on a selectable list when adding or modifying a video.",
+            "Videos marked Restricted are inaccessible from the Home Screen until unchecked.",
+            "Under Development videos will play.",
+            "Hiding a Category and its Videos does not delete Videos.",
+            "Deleting a Category changes all its Videos to Hidden.",
+            "Hidden Videos can be reclassified to different Categories.",
+            "Best to keep Videos under 30 seconds."].map((t) => el("li", {}, t))));
     // A title over each column of checkboxes: Restricted (red), Under Development (green), Hide (blue), Delete (red outline).
     const list = el("div", { class: "cat-list" },
       el("div", { class: "cat-row cat-head", "aria-hidden": "true" }, el("span", {}),
@@ -1573,9 +1572,10 @@
   // Step 2 of sharing: how to put the app on the new device and import into it, boxed. What is sent is the same list as plain text.
   function directionsRow() {
     const steps = [["On new iPhone or iPad, open received URL link"], ["Share"], ["Add to Home Screen", "(Open as WebApp with green button ON)"],
-      ["Set up your own videos and settings"],
+      ["You can set up your own Videos and Settings"],
       ["OR coordinate with an existing user or access Google Drive to import videos and settings from a CapReel Config File."],
-      ["Open the CapReel WebApp on your device"], ["Open Settings"], ["Scroll to bottom to Import File"]];
+      ["Open the CapReel WebApp on your device"], ["Open Settings"], ["Scroll to bottom to Import File"],
+      ["Review imported Videos and Settings, then edit, delete, or add your own."]];
     const box = el("ul", { class: "s-hint s-bullets dir-box" },
       ...steps.map(([step, more]) => el("li", {}, step, more ? el("br") : null, more)));
     return sendRow(box, steps.map((x) => `\u2022 ${x.join("\n  ")}`).join("\n"), "Directions");
