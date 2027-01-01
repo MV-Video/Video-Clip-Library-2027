@@ -1575,7 +1575,8 @@
       ["You can set up your own Videos and Settings."],
       ["OR coordinate with an existing user or access Google Drive to import videos and settings from a CapReel Config File."],
       ["Open the CapReel WebApp on your device"], ["Open the gear icon in upper right for WebApp Settings"],
-      ["Scroll down to \u201cSetup videos and settings On new device\u201d section."], ["Import File"]];
+      ["Scroll down to \u201cSetup videos and settings ON new device\u201d section."], ["Import File"],
+      ["Review imported Videos and Settings, then edit, delete, or add your own."]];
     const box = el("ul", { class: "s-hint s-bullets dir-box" },
       ...steps.map(([step, more]) => el("li", {}, step, more ? el("br") : null, more)));
     return sendRow(box, steps.map((x) => `\u2022 ${x.join("\n  ")}`).join("\n"), "Directions");
