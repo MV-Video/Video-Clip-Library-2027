@@ -1070,7 +1070,7 @@
     const body = $("#settingsBody"); body.replaceChildren();
     body.append(el("h4", {}, "Video Categories"),
       el("ul", { class: "s-hint s-bullets" },
-        ...["Indicate the Category Titles to display on the Home Screen",
+        ...["Indicate the Category Titles to display on the Home Screen.",
             "Category Titles display on a selectable list when adding or modifying a video.",
             "Videos marked Restricted are inaccessible from the Home Screen until unchecked.",
             "Under Development videos will play.",
@@ -1572,7 +1572,7 @@
   // Step 2 of sharing: how to put the app on the new device and import into it, boxed. What is sent is the same list as plain text.
   function directionsRow() {
     const steps = [["On new iPhone or iPad, open received URL link"], ["Share"], ["Add to Home Screen", "(Open as WebApp with green button ON)"],
-      ["You can set up your own Videos and Settings"],
+      ["You can set up your own Videos and Settings."],
       ["OR coordinate with an existing user or access Google Drive to import videos and settings from a CapReel Config File."],
       ["Open the CapReel WebApp on your device"], ["Open Settings"], ["Scroll to bottom to Import File"],
       ["Review imported Videos and Settings, then edit, delete, or add your own."]];
