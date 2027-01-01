@@ -388,6 +388,7 @@
   .prow b { font-size: 17px; }
   #settingsDlg .s-hint { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
   #settingsDlg .s-bullets { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
+  #settingsDlg .s-head .s-bullets { margin: 4px 0 0; }
   #settingsDlg .s-bullets li + li { margin-top: 2px; }
   /* The app's web address: a tap selects all of it, ready to copy. */
   .link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 12px; }
@@ -695,7 +696,11 @@
   <dialog id="settingsDlg">
     <div class="s-head">
       <h3 tabindex="-1" autofocus>Settings <span id="appVersion" class="s-ver"></span></h3>
-      <p>This device: <b id="settingsDevice" class="s-device">iPad</b>. Each iPhone, iPad, or tablet device keeps its own videos and settings. Videos and Settings are only updated when you select Save.</p>
+      <p>This device: <b id="settingsDevice" class="s-device">iPad</b></p>
+      <ul class="s-hint s-bullets">
+        <li>A change on an iPhone, iPad, tablet or other device will only change its own content.</li>
+        <li>Videos and settings only update by selecting Save.</li>
+      </ul>
     </div>
     <div class="s-body" id="settingsBody"></div>
     <div class="actions">
