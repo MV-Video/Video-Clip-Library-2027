@@ -1046,7 +1046,9 @@
   // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
   // Video records keep all their old fields and gain four optional ones: description, order, hidden and titleColor ("black"; anything else is white).
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
-  let draft = null;
+  let draft = null, draftStart = "", importing = false;
+  // What Save would store, to tell whether anything was changed. An added category left without a name isn't stored.
+  const draftState = () => JSON.stringify(draft.cats.filter((d) => !(d.fresh && !d.name.trim())));
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
   function openSettings() {
     // Settings holds the categories: add, rename, Restricted, Under Development, Hide and Delete.
@@ -1058,6 +1060,7 @@
       cats: (CFG.sections || []).filter((sec) => !sec.deleted).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
         restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, del: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
+    draftStart = draftState();
     $("#settingsDevice").textContent = DEVICE;
     $("#appVersion").textContent = `ver ${APP_VERSION}`;
     exportBuild = null;
@@ -1533,8 +1536,8 @@
     const pick = el("input", { type: "file", multiple: "", hidden: "" });
     pick.addEventListener("change", async () => {
       const files = [...pick.files]; pick.value = ""; if (!files.length) return;
-      busy(true);
-      try { await importFiles(files, note); } finally { busy(false); }
+      busy(true); importing = true;
+      try { await importFiles(files, note); } finally { busy(false); importing = false; }
     });
     return pick;
   }
@@ -1676,6 +1679,21 @@
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsSave").addEventListener("click", saveSettings);
   $("#settingsCancel").addEventListener("click", () => { draft = null; $("#settingsDlg").close(); });
+  // A tap outside the window closes it, the same as Cancel. With unsaved changes it asks first. It does nothing while an
+  // import or a save is running. The press must start outside too, so dragging over text to select it doesn't count.
+  const outsideSettings = (e) => {
+    const dlg = $("#settingsDlg"), r = dlg.getBoundingClientRect();
+    return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  let pressedOutside = false;
+  $("#settingsDlg").addEventListener("pointerdown", (e) => { pressedOutside = outsideSettings(e); });
+  $("#settingsDlg").addEventListener("click", async (e) => {
+    if (!pressedOutside || !outsideSettings(e)) return;
+    pressedOutside = false;
+    if (!draft || importing || $("#settingsSave").disabled) return;
+    if (draftState() !== draftStart && !(await ask("Close without saving?", "Your category changes will be lost."))) return;
+    draft = null; $("#settingsDlg").close();
+  });
   $("#settingsDlg").addEventListener("cancel", (e) => { if (e.target === e.currentTarget) draft = null; });
 
   /* ---------- Idle reset ---------- */

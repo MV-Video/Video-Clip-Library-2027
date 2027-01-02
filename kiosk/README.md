@@ -83,7 +83,7 @@ To set up a new user:
 
 The top of Settings also holds the short **description** under each payload's name on Home (defaults come from `config.js`).
 
-Nothing changes until you tap **Save**; **Cancel** throws the edits away. Settings are saved on that iPad only, like the videos themselves.
+Nothing changes until you tap **Save**; **Cancel** throws the edits away. Tapping outside the Settings window closes it too, and asks first if you have unsaved changes. Settings are saved on that iPad only, like the videos themselves.
 
 ## Kiosk mode
 
