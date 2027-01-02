@@ -1049,6 +1049,13 @@
   let draft = null, draftStart = "", importing = false;
   // What Save would store, to tell whether anything was changed. An added category left without a name isn't stored.
   const draftState = () => JSON.stringify(draft.cats.filter((d) => !(d.fresh && !d.name.trim())));
+  const unsaved = () => !!draft && draftState() !== draftStart;
+  // One Close button until something is changed; then Cancel and Save.
+  function settingsButtons() {
+    const u = unsaved();
+    $("#settingsCancel").textContent = u ? "Cancel" : "Close";
+    $("#settingsSave").hidden = !u;
+  }
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
   function openSettings() {
     // Settings holds the categories: add, rename, Restricted, Under Development, Hide and Delete.
@@ -1106,7 +1113,7 @@
         const yes = await ask(`Delete the category "${what}"?`,
           `Are you sure? When you tap Save, it is removed from this ${DEVICE}` +
           (n ? `, and its ${n === 1 ? "video is" : `${n} videos are`} set to Hidden (kept, and listed under Hidden videos).` : "."));
-        b.checked = d.del = yes; row.classList.toggle("del", yes);
+        b.checked = d.del = yes; row.classList.toggle("del", yes); settingsButtons();
       });
       const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") + (d.del ? " del" : "") }, name, cb, dv, hd, dl);
       list.append(row);
@@ -1130,6 +1137,7 @@
         el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
         el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
     body.append(...backupSection());
+    settingsButtons();
   }
 
   async function saveSettings() {
@@ -1685,13 +1693,14 @@
     const dlg = $("#settingsDlg"), r = dlg.getBoundingClientRect();
     return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
   };
+  for (const t of ["input", "change"]) $("#settingsBody").addEventListener(t, settingsButtons);
   let pressedOutside = false;
   $("#settingsDlg").addEventListener("pointerdown", (e) => { pressedOutside = outsideSettings(e); });
   $("#settingsDlg").addEventListener("click", async (e) => {
     if (!pressedOutside || !outsideSettings(e)) return;
     pressedOutside = false;
     if (!draft || importing || $("#settingsSave").disabled) return;
-    if (draftState() !== draftStart && !(await ask("Close without saving?", "Your category changes will be lost."))) return;
+    if (unsaved() && !(await ask("Close without saving?", "Your category changes will be lost."))) return;
     draft = null; $("#settingsDlg").close();
   });
   $("#settingsDlg").addEventListener("cancel", (e) => { if (e.target === e.currentTarget) draft = null; });
