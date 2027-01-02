@@ -1046,7 +1046,16 @@
   // Edits a copy of every video's details; Save writes them to this iPad, Cancel throws the copy away.
   // Video records keep all their old fields and gain four optional ones: description, order, hidden and titleColor ("black"; anything else is white).
   // Delete is part of the same edit: a video marked for deletion is removed from this iPad only when Save is tapped.
-  let draft = null;
+  let draft = null, draftStart = "", importing = false;
+  // What Save would store, to tell whether anything was changed. An added category left without a name isn't stored.
+  const draftState = () => JSON.stringify(draft.cats.filter((d) => !(d.fresh && !d.name.trim())));
+  const unsaved = () => !!draft && draftState() !== draftStart;
+  // One Close button until something is changed; then Cancel and Save.
+  function settingsButtons() {
+    const u = unsaved();
+    $("#settingsCancel").textContent = u ? "Cancel" : "Close";
+    $("#settingsSave").hidden = !u;
+  }
   const placeKey = (v) => `${v.payloadId}|${v.categoryId}`;
   function openSettings() {
     // Settings holds the categories: add, rename, Restricted, Under Development, Hide and Delete.
@@ -1058,6 +1067,7 @@
       cats: (CFG.sections || []).filter((sec) => !sec.deleted).map((sec) => ({ id: sec.id, name: sec.name, base: sec.custom ? null : sec.baseName, custom: !!sec.custom,
         restricted: !!r[sec.id], dev: !!u[sec.id], hidden: !!sec.hidden, del: false, count: videos.filter((v) => { const p = payload(v.payloadId); return p && p.section === sec.id; }).length }))
     };
+    draftStart = draftState();
     $("#settingsDevice").textContent = DEVICE;
     $("#appVersion").textContent = `ver ${APP_VERSION}`;
     exportBuild = null;
@@ -1103,7 +1113,7 @@
         const yes = await ask(`Delete the category "${what}"?`,
           `Are you sure? When you tap Save, it is removed from this ${DEVICE}` +
           (n ? `, and its ${n === 1 ? "video is" : `${n} videos are`} set to Hidden (kept, and listed under Hidden videos).` : "."));
-        b.checked = d.del = yes; row.classList.toggle("del", yes);
+        b.checked = d.del = yes; row.classList.toggle("del", yes); settingsButtons();
       });
       const row = el("div", { class: "cat-row" + (d.hidden ? " hid" : "") + (d.del ? " del" : "") }, name, cb, dv, hd, dl);
       list.append(row);
@@ -1127,6 +1137,7 @@
         el("span", { class: "hid-title" }, v.title), el("span", { class: "hid-cat" }, secName(v)),
         el("button", { type: "button", class: "hid-open", onclick: () => openEntry(v) }, "Open")))));
     body.append(...backupSection());
+    settingsButtons();
   }
 
   async function saveSettings() {
@@ -1533,8 +1544,8 @@
     const pick = el("input", { type: "file", multiple: "", hidden: "" });
     pick.addEventListener("change", async () => {
       const files = [...pick.files]; pick.value = ""; if (!files.length) return;
-      busy(true);
-      try { await importFiles(files, note); } finally { busy(false); }
+      busy(true); importing = true;
+      try { await importFiles(files, note); } finally { busy(false); importing = false; }
     });
     return pick;
   }
@@ -1676,6 +1687,22 @@
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsSave").addEventListener("click", saveSettings);
   $("#settingsCancel").addEventListener("click", () => { draft = null; $("#settingsDlg").close(); });
+  // A tap outside the window closes it, the same as Cancel. With unsaved changes it asks first. It does nothing while an
+  // import or a save is running. The press must start outside too, so dragging over text to select it doesn't count.
+  const outsideSettings = (e) => {
+    const dlg = $("#settingsDlg"), r = dlg.getBoundingClientRect();
+    return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  for (const t of ["input", "change"]) $("#settingsBody").addEventListener(t, settingsButtons);
+  let pressedOutside = false;
+  $("#settingsDlg").addEventListener("pointerdown", (e) => { pressedOutside = outsideSettings(e); });
+  $("#settingsDlg").addEventListener("click", async (e) => {
+    if (!pressedOutside || !outsideSettings(e)) return;
+    pressedOutside = false;
+    if (!draft || importing || $("#settingsSave").disabled) return;
+    if (unsaved() && !(await ask("Close without saving?", "Your category changes will be lost."))) return;
+    draft = null; $("#settingsDlg").close();
+  });
   $("#settingsDlg").addEventListener("cancel", (e) => { if (e.target === e.currentTarget) draft = null; });
 
   /* ---------- Idle reset ---------- */
